@@ -1,0 +1,33 @@
+
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Apna Dukan | Online Grocery Shopping",
+  description:
+    "Apna Dukan - Har Ghar Ki Zaroorat, Ab Aur Bhi Aasaan!",
+  applicationName: "Apna Dukan",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Apna Dukan",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#159447",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="hi">
+      <body>{children}</body>
+    </html>
+  );
+}
