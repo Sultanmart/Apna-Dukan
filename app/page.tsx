@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 
 const categories = [
   { name: "सब्जियां", emoji: "🥦" },
@@ -31,6 +32,7 @@ export default function Home() {
   const [language, setLanguage] = useState("hi");
 
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+
   const total = products.reduce(
     (sum, product) => sum + product.price * (cart[product.id] || 0),
     0
@@ -50,18 +52,31 @@ export default function Home() {
     <main className="min-h-screen bg-gray-50 text-gray-900">
       <header className="sticky top-0 z-20 bg-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <h1 className="text-2xl font-black text-green-700">🛍️ Apna Dukan</h1>
-            <p className="text-xs text-gray-500">हर घर की जरूरत, अब आसान!</p>
+          <div className="flex items-center gap-3">
+            <Image
+              src="/logo.webp"
+              alt="Apna Dukan Logo"
+              width={160}
+              height={60}
+              priority
+              className="h-12 w-auto object-contain"
+            />
+            <div>
+              <h1 className="text-xl font-black text-green-700">Apna Dukan</h1>
+              <p className="text-xs text-gray-500">हर घर की जरूरत, अब आसान!</p>
+            </div>
           </div>
-          <button
-            onClick={() => setLanguage(language === "hi" ? "en" : "hi")}
-            className="rounded-full border px-3 py-2 text-sm font-semibold"
-          >
-            {language === "hi" ? "English" : "हिन्दी"}
-          </button>
-          <div className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">
-            🛒 {cartCount}
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLanguage(language === "hi" ? "en" : "hi")}
+              className="rounded-full border px-3 py-2 text-sm font-semibold"
+            >
+              {language === "hi" ? "English" : "हिन्दी"}
+            </button>
+            <div className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">
+              🛒 {cartCount}
+            </div>
           </div>
         </div>
       </header>
