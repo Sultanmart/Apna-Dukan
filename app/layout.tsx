@@ -4,9 +4,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Apna Dukan | Online Grocery Shopping",
-  description:
-    "Apna Dukan - Har Ghar Ki Zaroorat, Ab Aur Bhi Aasaan!",
+  description: "Apna Dukan - Har Ghar Ki Zaroorat, Ab Aur Bhi Aasaan!",
   applicationName: "Apna Dukan",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
