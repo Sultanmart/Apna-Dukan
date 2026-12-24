@@ -1,0 +1,20 @@
+
+{
+  "name": "Apna Dukan",
+  "short_name": "Apna Dukan",
+  "description": "Har Ghar Ki Zaroorat, Ab Aur Bhi Aasaan!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#159447",
+  "orientation": "portrait",
+  "lang": "hi",
+  "icons": [
+    {
+      "src": "/logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
