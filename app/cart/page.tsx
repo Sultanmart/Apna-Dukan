@@ -3,32 +3,83 @@
 
 import { useEffect, useState } from "react";
 
-const products = [
-  { id: 1, name: "ताजा आलू", unit: "1 kg", price: 30, emoji: "🥔" },
-  { id: 2, name: "ताजा टमाटर", unit: "1 kg", price: 40, emoji: "🍅" },
-  { id: 3, name: "दूध", unit: "500 ml", price: 30, emoji: "🥛" },
-  { id: 4, name: "केला", unit: "1 dozen", price: 60, emoji: "🍌" },
-  { id: 5, name: "प्याज", unit: "1 kg", price: 35, emoji: "🧅" },
-  { id: 6, name: "सेब", unit: "1 kg", price: 120, emoji: "🍎" },
-  { id: 7, name: "ब्रेड", unit: "1 packet", price: 40, emoji: "🍞" },
-  { id: 8, name: "कोल्ड ड्रिंक", unit: "750 ml", price: 45, emoji: "🥤" },
-];
+type Product = {
+  type: string;
+  id: string;
+  name: string;
+  category: string;
+  price: string;
+  mrp: string;
+  discount: string;
+  image: string;
+  description: string;
+  stock: string;
+  active: string;
+  trending: string;
+  sort: string;
+  link: string;
+};
 
 export default function CartPage() {
-  const [cart, setCart] = useState<{ [key: number]: number }>({});
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("apna-dukan-cart");
-    if (saved) setCart(JSON.parse(saved));
+    try {
+      const saved = localStorage.getItem("apna-dukan-cart");
+      if (saved) setCart(JSON.parse(saved));
+    } catch {
+      localStorage.removeItem("apna-dukan-cart");
+    }
+
+    async function loadProducts() {
+      try {
+        const response = await fetch("/api/catalog", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("Products load nahi ho paaye.");
+        }
+
+        const data = await response.json();
+        setProducts(data.products || []);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "कुछ गलत हो गया।"
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadProducts();
   }, []);
 
-  function updateCart(updated: { [key: number]: number }) {
+  function updateCart(updated: Record<string, number>) {
     setCart(updated);
-    localStorage.setItem("apna-dukan-cart", JSON.stringify(updated));
+    localStorage.setItem(
+      "apna-dukan-cart",
+      JSON.stringify(updated)
+    );
   }
 
-  function changeQuantity(id: number, amount: number) {
+  function changeQuantity(id: string, amount: number) {
+    const product = products.find((p) => p.id === id);
+    if (!product) return;
+
     const quantity = (cart[id] || 0) + amount;
+    const stock = Number(product.stock || 0);
+
+    if (quantity > stock) {
+      alert("माफ कीजिए, इतना Stock उपलब्ध नहीं है।");
+      return;
+    }
+
     const updated = { ...cart };
 
     if (quantity <= 0) {
@@ -40,35 +91,107 @@ export default function CartPage() {
     updateCart(updated);
   }
 
-  const items = products.filter((p) => (cart[p.id] || 0) > 0);
+  function clearCart() {
+    if (!confirm("क्या आप पूरा Cart खाली करना चाहते हैं?")) {
+      return;
+    }
+
+    updateCart({});
+  }
+
+  const items = products.filter(
+    (product) =>
+      (cart[product.id] || 0) > 0
+  );
 
   const total = items.reduce(
-    (sum, p) => sum + p.price * cart[p.id],
+    (sum, product) =>
+      sum +
+      Number(product.price || 0) *
+      cart[product.id],
     0
   );
 
+  const mrpTotal = items.reduce(
+    (sum, product) =>
+      sum +
+      Number(product.mrp || product.price || 0) *
+      cart[product.id],
+    0
+  );
+
+  const savings = mrpTotal - total;
+
+  const cartCount = Object.values(cart).reduce(
+    (sum, quantity) => sum + quantity,
+    0
+  );
+
+  const money = (value: number) =>
+    "₹" + value.toLocaleString("en-IN");
+
   return (
-    <main className="min-h-screen bg-gray-50 p-4">
-      <div className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-black text-green-700">
-            🛒 My Cart
-          </h1>
-          <a href="/" className="font-bold text-green-700">
+    <main className="min-h-screen bg-gray-50 p-3 sm:p-5">
+      <div className="mx-auto max-w-4xl">
+
+        {/* HEADER */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <img
+              src="/logo.webp"
+              alt="Apna Dukan"
+              className="h-10 w-10 object-contain"
+            />
+            <div>
+              <h1 className="text-2xl font-black text-green-700">
+                My Cart
+              </h1>
+              <p className="text-xs text-gray-500">
+                {cartCount} सामान
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="/"
+            className="rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-700"
+          >
             ← Shopping
           </a>
         </div>
 
-        <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm">
-          {items.length === 0 ? (
+        {/* CART CONTENT */}
+        <div className="mt-6 rounded-2xl bg-white p-4 shadow-sm sm:p-6">
+
+          {loading ? (
+            <div className="py-16 text-center">
+              <p className="text-4xl">🛒</p>
+              <p className="mt-3 font-semibold">
+                आपका Cart लोड हो रहा है...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="py-10 text-center text-red-600">
+              {error}
+              <button
+                onClick={() => window.location.reload()}
+                className="mt-3 block w-full font-bold"
+              >
+                Retry
+              </button>
+            </div>
+          ) : items.length === 0 ? (
             <div className="py-12 text-center">
               <div className="text-6xl">🛒</div>
+
               <h2 className="mt-4 text-xl font-bold">
                 आपका Cart खाली है
               </h2>
+
               <p className="mt-2 text-gray-500">
                 खरीदारी शुरू करने के लिए सामान जोड़ें।
               </p>
+
               <a
                 href="/"
                 className="mt-5 inline-block rounded-lg bg-green-700 px-6 py-3 font-bold text-white"
@@ -78,57 +201,158 @@ export default function CartPage() {
             </div>
           ) : (
             <>
-              {items.map((product) => (
-                <div
-                  key={product.id}
-                  className="flex items-center justify-between gap-3 border-b py-4"
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-black">
+                  आपके सामान ({cartCount})
+                </h2>
+
+                <button
+                  onClick={clearCart}
+                  className="text-sm font-bold text-red-600"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-green-50 text-4xl">
-                      {product.emoji}
-                    </div>
-                    <div>
-                      <h3 className="font-bold">{product.name}</h3>
-                      <p className="text-sm text-gray-500">
-                        {product.unit}
-                      </p>
-                      <p className="font-bold text-green-700">
-                        ₹{product.price * cart[product.id]}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 rounded-lg bg-green-700 px-3 py-2 text-white">
-                    <button onClick={() => changeQuantity(product.id, -1)}>
-                      -
-                    </button>
-                    <span>{cart[product.id]}</span>
-                    <button onClick={() => changeQuantity(product.id, 1)}>
-                      +
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-              <div className="mt-6 rounded-xl bg-gray-50 p-4">
-                <div className="flex justify-between text-lg font-bold">
-                  <span>Total Amount</span>
-                  <span>₹{total}</span>
-                </div>
-                <p className="mt-2 text-xs text-gray-500">
-                  Delivery charges और अंतिम बिल Checkout पर दिखेंगे।
-                </p>
+                  Cart खाली करें
+                </button>
               </div>
 
-              <button
-                onClick={() => alert("Checkout अगला चरण है।")}
-                className="mt-5 w-full rounded-xl bg-green-700 p-4 font-bold text-white"
+              {/* PRODUCTS */}
+              {items.map((product) => {
+                const quantity = cart[product.id];
+                const price = Number(product.price || 0);
+                const mrp = Number(product.mrp || price);
+                const stock = Number(product.stock || 0);
+
+                return (
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between gap-3 border-b py-4"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+
+                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-green-50">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <span className="text-3xl">🛍️</span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <h3 className="font-bold">
+                          {product.name}
+                        </h3>
+
+                        <p className="text-xs text-gray-500">
+                          {product.category}
+                        </p>
+
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="font-black text-green-700">
+                            {money(price)}
+                          </span>
+
+                          {mrp > price && (
+                            <span className="text-xs text-gray-400 line-through">
+                              {money(mrp)}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          Subtotal: {money(price * quantity)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* QUANTITY */}
+                    <div className="flex shrink-0 items-center gap-3 rounded-lg bg-green-700 px-3 py-2 text-white">
+                      <button
+                        onClick={() =>
+                          changeQuantity(product.id, -1)
+                        }
+                        className="font-bold"
+                      >
+                        −
+                      </button>
+
+                      <span className="font-bold">
+                        {quantity}
+                      </span>
+
+                      <button
+                        onClick={() =>
+                          changeQuantity(product.id, 1)
+                        }
+                        disabled={quantity >= stock}
+                        className="font-bold disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* BILL */}
+              <div className="mt-6 rounded-xl bg-gray-50 p-4">
+                <h2 className="mb-4 text-lg font-black">
+                  Bill Details
+                </h2>
+
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span>MRP Total</span>
+                    <span>{money(mrpTotal)}</span>
+                  </div>
+
+                  <div className="flex justify-between text-green-700">
+                    <span>आपकी बचत</span>
+                    <span>- {money(savings)}</span>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Delivery Charges</span>
+                    <span className="text-gray-500">
+                      Checkout पर निर्धारित होंगे
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between border-t pt-3 text-lg font-black">
+                    <span>Total Amount</span>
+                    <span className="text-green-700">
+                      {money(total)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* CHECKOUT */}
+              <a
+                href="/checkout"
+                className="mt-5 block w-full rounded-xl bg-green-700 p-4 text-center font-black text-white hover:bg-green-800"
               >
-                आगे बढ़ें – ₹{total}
-              </button>
+                आगे बढ़ें – {money(total)} →
+              </a>
+
+              <p className="mt-3 text-center text-xs text-gray-500">
+                आपका Cart सुरक्षित रूप से सेव है।
+              </p>
             </>
           )}
         </div>
+
+        <div className="mt-6 text-center">
+          <a
+            href="/"
+            className="font-bold text-green-700"
+          >
+            ← और खरीदारी करें
+          </a>
+        </div>
+
       </div>
     </main>
   );
