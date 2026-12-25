@@ -32,17 +32,28 @@ export default function Home() {
   const [language, setLanguage] = useState("hi");
   const [user, setUser] = useState<any>(null);
   const [userName, setUserName] = useState("Customer");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    const saved = localStorage.getItem("apna-dukan-cart");
+
+    if (saved) {
+      try {
+        setCart(JSON.parse(saved));
+      } catch {
+        localStorage.removeItem("apna-dukan-cart");
+      }
+    }
+
+    setReady(true);
+
     async function checkLogin() {
       const { data } = await supabase.auth.getUser();
 
-      if (data.user) {
-        setUser(data.user);
-        setUserName(
-          data.user.user_metadata?.full_name || "Customer"
-        );
-      }
+      setUser(data.user || null);
+      setUserName(
+        data.user?.user_metadata?.full_name || "Customer"
+      );
     }
 
     checkLogin();
@@ -59,7 +70,35 @@ export default function Home() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  function saveCart(updated: { [key: number]: number }) {
+    setCart(updated);
+    localStorage.setItem("apna-dukan-cart", JSON.stringify(updated));
+  }
+
+  function addToCart(id: number) {
+    saveCart({
+      ...cart,
+      [id]: (cart[id] || 0) + 1,
+    });
+  }
+
+  function removeFromCart(id: number) {
+    const updated = { ...cart };
+    const quantity = (updated[id] || 0) - 1;
+
+    if (quantity <= 0) {
+      delete updated[id];
+    } else {
+      updated[id] = quantity;
+    }
+
+    saveCart(updated);
+  }
+
+  const cartCount = Object.values(cart).reduce(
+    (a, b) => a + b,
+    0
+  );
 
   const total = products.reduce(
     (sum, product) =>
@@ -70,18 +109,6 @@ export default function Home() {
   const filteredProducts = products.filter((product) =>
     product.name.toLowerCase().includes(search.toLowerCase())
   );
-
-  const addToCart = (id: number) =>
-    setCart((old) => ({
-      ...old,
-      [id]: (old[id] || 0) + 1,
-    }));
-
-  const removeFromCart = (id: number) =>
-    setCart((old) => ({
-      ...old,
-      [id]: Math.max(0, (old[id] || 0) - 1),
-    }));
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
@@ -116,7 +143,7 @@ export default function Home() {
                 href="/profile"
                 className="rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white"
               >
-                👤 {userName} | My Account
+                👤 {userName}
               </a>
             ) : (
               <a
@@ -131,7 +158,7 @@ export default function Home() {
               href="/cart"
               className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white"
             >
-              🛒 {cartCount}
+              🛒 {ready ? cartCount : 0}
             </a>
           </div>
         </div>
@@ -214,7 +241,9 @@ export default function Home() {
               <p className="text-sm text-gray-500">{product.unit}</p>
 
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="font-extrabold">₹{product.price}</span>
+                <span className="font-extrabold">
+                  ₹{product.price}
+                </span>
 
                 {cart[product.id] ? (
                   <div className="flex items-center gap-2 rounded-lg bg-green-700 px-2 py-1 text-white">
