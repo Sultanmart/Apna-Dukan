@@ -1,88 +1,223 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-const categories = [
-  { name: "सब्जियां", emoji: "🥦" },
-  { name: "फल", emoji: "🍎" },
-  { name: "दूध और डेयरी", emoji: "🥛" },
-  { name: "किराना", emoji: "🛒" },
-  { name: "स्नैक्स", emoji: "🍿" },
-  { name: "पेय पदार्थ", emoji: "🥤" },
-  { name: "पर्सनल केयर", emoji: "🧴" },
-  { name: "घर की जरूरतें", emoji: "🧹" },
-];
+type Product = {
+  type: string;
+  id: string;
+  name: string;
+  category: string;
+  price: string;
+  mrp: string;
+  discount: string;
+  image: string;
+  description: string;
+  stock: string;
+  active: string;
+  trending: string;
+  sort: string;
+  link: string;
+};
 
-const products = [
-  { id: 1, name: "ताजा आलू", unit: "1 kg", price: 30, emoji: "🥔" },
-  { id: 2, name: "ताजा टमाटर", unit: "1 kg", price: 40, emoji: "🍅" },
-  { id: 3, name: "दूध", unit: "500 ml", price: 30, emoji: "🥛" },
-  { id: 4, name: "केला", unit: "1 dozen", price: 60, emoji: "🍌" },
-  { id: 5, name: "प्याज", unit: "1 kg", price: 35, emoji: "🧅" },
-  { id: 6, name: "सेब", unit: "1 kg", price: 120, emoji: "🍎" },
-  { id: 7, name: "ब्रेड", unit: "1 packet", price: 40, emoji: "🍞" },
-  { id: 8, name: "कोल्ड ड्रिंक", unit: "750 ml", price: 45, emoji: "🥤" },
-];
+type CatalogItem = {
+  type: string;
+  id: string;
+  name: string;
+  description?: string;
+  image?: string;
+  active?: string;
+  sort?: string;
+  link?: string;
+};
+
+const emojiMap: Record<string, string> = {
+  "सब्जियां": "🥦",
+  "फल": "🍎",
+  "दूध और डेयरी": "🥛",
+  "किराना": "🛒",
+  "बेकरी": "🍞",
+  "मसाले": "🌶️",
+  "चाय और कॉफी": "☕",
+  "स्नैक्स": "🍿",
+  "पेय पदार्थ": "🥤",
+  "होम केयर": "🧹",
+  "पर्सनल केयर": "🧴",
+};
+
+const money = (value: number) =>
+  "₹" + value.toLocaleString("en-IN");
+
+const isTrue = (value?: string) =>
+  ["true", "yes", "1"].includes(
+    String(value || "").toLowerCase()
+  );
 
 export default function Home() {
-  const [cart, setCart] = useState<{ [key: number]: number }>({});
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CatalogItem[]>([]);
+  const [banners, setBanners] = useState<CatalogItem[]>([]);
+
+  const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [language, setLanguage] = useState("hi");
+
   const [user, setUser] = useState<any>(null);
   const [userName, setUserName] = useState("Customer");
-  const [ready, setReady] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [bannerIndex, setBannerIndex] = useState(0);
+
+  // Load saved cart
   useEffect(() => {
-    const saved = localStorage.getItem("apna-dukan-cart");
+    try {
+      const saved = localStorage.getItem("apna-dukan-cart");
+      if (saved) setCart(JSON.parse(saved));
+    } catch {
+      localStorage.removeItem("apna-dukan-cart");
+    }
+  }, []);
 
-    if (saved) {
+  // Load Google Sheet Catalog
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCatalog() {
       try {
-        setCart(JSON.parse(saved));
-      } catch {
-        localStorage.removeItem("apna-dukan-cart");
+        setLoading(true);
+        setError("");
+
+        const response = await fetch("/api/catalog", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("Products load nahi ho paaye.");
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        setProducts(
+          (data.products || []).filter(
+            (p: Product) => isTrue(p.active)
+          )
+        );
+
+        setCategories(
+          (data.categories || []).filter(
+            (c: CatalogItem) => isTrue(c.active)
+          )
+        );
+
+        setBanners(
+          (data.banners || []).filter(
+            (b: CatalogItem) => isTrue(b.active)
+          )
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Catalog load nahi hua."
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
 
-    setReady(true);
+    loadCatalog();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Supabase Login Status
+  useEffect(() => {
+    let mounted = true;
 
     async function checkLogin() {
       const { data } = await supabase.auth.getUser();
 
+      if (!mounted) return;
+
       setUser(data.user || null);
       setUserName(
-        data.user?.user_metadata?.full_name || "Customer"
+        data.user?.user_metadata?.full_name ||
+        data.user?.user_metadata?.name ||
+        data.user?.email ||
+        "Customer"
       );
     }
 
     checkLogin();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user || null);
-        setUserName(
-          session?.user?.user_metadata?.full_name || "Customer"
-        );
-      }
-    );
+    const { data: listener } =
+      supabase.auth.onAuthStateChange(
+        (_event, session) => {
+          if (!mounted) return;
 
-    return () => listener.subscription.unsubscribe();
+          const currentUser = session?.user || null;
+
+          setUser(currentUser);
+          setUserName(
+            currentUser?.user_metadata?.full_name ||
+            currentUser?.user_metadata?.name ||
+            currentUser?.email ||
+            "Customer"
+          );
+        }
+      );
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
-  function saveCart(updated: { [key: number]: number }) {
+  // Automatic Banner Slider
+  useEffect(() => {
+    if (banners.length < 2) return;
+
+    const timer = setInterval(() => {
+      setBannerIndex((old) => (old + 1) % banners.length);
+    }, 4000);
+
+    return () => clearInterval(timer);
+  }, [banners.length]);
+
+  // Cart Functions
+  function saveCart(updated: Record<string, number>) {
     setCart(updated);
-    localStorage.setItem("apna-dukan-cart", JSON.stringify(updated));
+    localStorage.setItem(
+      "apna-dukan-cart",
+      JSON.stringify(updated)
+    );
   }
 
-  function addToCart(id: number) {
+  function addToCart(product: Product) {
+    const available = Number(product.stock || 0);
+    const current = cart[product.id] || 0;
+
+    if (current >= available) {
+      alert("माफ कीजिए, इतना Stock उपलब्ध नहीं है।");
+      return;
+    }
+
     saveCart({
       ...cart,
-      [id]: (cart[id] || 0) + 1,
+      [product.id]: current + 1,
     });
   }
 
-  function removeFromCart(id: number) {
+  function removeFromCart(id: string) {
     const updated = { ...cart };
     const quantity = (updated[id] || 0) - 1;
 
@@ -100,40 +235,158 @@ export default function Home() {
     0
   );
 
-  const total = products.reduce(
+  const cartTotal = products.reduce(
     (sum, product) =>
-      sum + product.price * (cart[product.id] || 0),
+      sum +
+      Number(product.price || 0) *
+      (cart[product.id] || 0),
     0
   );
 
-  const filteredProducts = products.filter((product) =>
-    product.name.toLowerCase().includes(search.toLowerCase())
+  // Search and Category Filter
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+      const matchesSearch =
+        product.name.toLowerCase().includes(
+          search.toLowerCase()
+        ) ||
+        product.category.toLowerCase().includes(
+          search.toLowerCase()
+        );
+
+      const matchesCategory =
+        !selectedCategory ||
+        product.category === selectedCategory;
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [products, search, selectedCategory]);
+
+  const trendingProducts = products.filter(
+    (product) => isTrue(product.trending)
   );
+
+  function ProductCard({ product }: { product: Product }) {
+    const quantity = cart[product.id] || 0;
+    const price = Number(product.price || 0);
+    const mrp = Number(product.mrp || 0);
+    const stock = Number(product.stock || 0);
+    const discount = Number(product.discount || 0);
+
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition hover:shadow-md">
+
+        {discount > 0 && (
+          <span className="absolute left-2 top-2 z-10 rounded-md bg-green-600 px-2 py-1 text-xs font-bold text-white">
+            {discount}% OFF
+          </span>
+        )}
+
+        <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl bg-green-50">
+          {product.image ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              className="h-full w-full object-contain"
+              loading="lazy"
+            />
+          ) : (
+            <span className="text-6xl">🛍️</span>
+          )}
+        </div>
+
+        <h3 className="mt-3 line-clamp-2 min-h-12 font-bold">
+          {product.name}
+        </h3>
+
+        <p className="text-xs text-gray-500">
+          {product.category}
+        </p>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-lg font-black">
+            {money(price)}
+          </span>
+
+          {mrp > price && (
+            <span className="text-sm text-gray-400 line-through">
+              {money(mrp)}
+            </span>
+          )}
+        </div>
+
+        <p className={`mt-1 text-xs font-semibold ${
+          stock > 0 ? "text-green-700" : "text-red-600"
+        }`}>
+          {stock > 0
+            ? `Stock: ${stock} उपलब्ध`
+            : "Out of Stock"}
+        </p>
+
+        <div className="mt-3">
+          {stock <= 0 ? (
+            <button
+              disabled
+              className="w-full rounded-lg bg-gray-200 py-2 font-bold text-gray-500"
+            >
+              उपलब्ध नहीं
+            </button>
+          ) : quantity > 0 ? (
+            <div className="flex items-center justify-between rounded-lg bg-green-700 px-3 py-2 text-white">
+              <button onClick={() => removeFromCart(product.id)}>
+                −
+              </button>
+
+              <span className="font-bold">{quantity}</span>
+
+              <button onClick={() => addToCart(product)}>
+                +
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => addToCart(product)}
+              className="w-full rounded-lg border border-green-700 py-2 font-bold text-green-700 hover:bg-green-700 hover:text-white"
+            >
+              ADD +
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="sticky top-0 z-20 bg-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <h1 className="text-2xl font-black text-green-700">
-              <img
-                src="/logo.webp"
-                alt="Apna Dukan"
-                className="mr-2 inline-block h-9 w-9 object-contain"
-              />
-              Apna Dukan
-            </h1>
-            <p className="text-xs text-gray-500">
-              हर घर की जरूरत, अब आसान!
-            </p>
-          </div>
+
+      {/* HEADER */}
+      <header className="sticky top-0 z-30 border-b bg-white shadow-sm">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-5">
+
+          <a href="/" className="flex items-center gap-2">
+            <img
+              src="/logo.webp"
+              alt="Apna Dukan"
+              className="h-10 w-10 object-contain"
+            />
+
+            <div>
+              <h1 className="text-xl font-black text-green-700 sm:text-2xl">
+                Apna Dukan
+              </h1>
+              <p className="text-xs text-gray-500">
+                हर घर की जरूरत, अब आसान!
+              </p>
+            </div>
+          </a>
 
           <div className="flex items-center gap-2">
+
             <button
               onClick={() =>
                 setLanguage(language === "hi" ? "en" : "hi")
               }
-              className="rounded-full border px-3 py-2 text-sm font-semibold"
+              className="rounded-lg border px-2 py-2 text-xs font-bold sm:px-3"
             >
               {language === "hi" ? "English" : "हिन्दी"}
             </button>
@@ -141,167 +394,302 @@ export default function Home() {
             {user ? (
               <a
                 href="/profile"
-                className="rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white"
+                className="max-w-28 truncate rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white sm:max-w-none sm:text-sm"
               >
                 👤 {userName}
               </a>
             ) : (
               <a
                 href="/login"
-                className="rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-700"
+                className="rounded-lg border border-green-700 px-2 py-2 text-xs font-bold text-green-700 sm:px-3 sm:text-sm"
               >
-                Login / Register
+                Login
               </a>
             )}
 
             <a
               href="/cart"
-              className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white"
+              className="rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white"
             >
-              🛒 {ready ? cartCount : 0}
+              🛒 {cartCount}
             </a>
+
           </div>
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-4 pt-5">
-        <p className="text-sm font-semibold text-gray-500">
-          आपकी डिलीवरी लोकेशन
-        </p>
-        <p className="mt-1 font-bold">📍 अपना पता चुनें</p>
+      <div className="mx-auto max-w-7xl px-3 sm:px-5">
 
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={
-            language === "hi"
-              ? "सामान खोजें..."
-              : "Search products..."
-          }
-          className="mt-4 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-green-600"
-        />
-      </section>
+        {/* LOCATION AND SEARCH */}
+        <section className="pt-5">
+          <a href="/profile" className="text-sm font-semibold text-gray-600">
+            📍 आपकी डिलीवरी लोकेशन
+          </a>
 
-      <section className="mx-auto max-w-6xl px-4 pt-5">
-        <div className="rounded-2xl bg-gradient-to-r from-green-800 to-green-600 p-6 text-white">
-          <p className="text-sm font-semibold text-yellow-300">
-            WELCOME TO APNA DUKAN
-          </p>
-          <h2 className="mt-2 text-3xl font-black">
-            अब खरीदारी होगी आसान!
-          </h2>
-          <p className="mt-2 text-sm">
-            रोजमर्रा का सामान, आपके घर तक।
-          </p>
-          <p className="mt-4 inline-block rounded-lg bg-yellow-400 px-4 py-2 font-bold text-green-950">
-            आज ही खरीदारी शुरू करें
-          </p>
-        </div>
-      </section>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={
+              language === "hi"
+                ? "🔍 सामान खोजें..."
+                : "🔍 Search products..."
+            }
+            className="mt-4 w-full rounded-xl border bg-white px-4 py-3 outline-none focus:border-green-600"
+          />
+        </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-7">
-        <h2 className="mb-4 text-xl font-extrabold">
-          श्रेणियां / Categories
-        </h2>
+        {/* BANNER SLIDER */}
+        <section className="mt-5">
+          {banners.length > 0 ? (
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-900 to-green-600 text-white">
 
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
-          {categories.map((category) => (
-            <button
-              key={category.name}
-              className="flex flex-col items-center gap-2 rounded-xl bg-white p-3 shadow-sm"
-            >
-              <span className="text-3xl">{category.emoji}</span>
-              <span className="text-center text-xs font-semibold">
-                {category.name}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+              {banners[bannerIndex]?.image && (
+                <img
+                  src={banners[bannerIndex].image}
+                  alt="Banner"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              )}
 
-      <section className="mx-auto max-w-6xl px-4 py-7">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-extrabold">लोकप्रिय सामान</h2>
-          <span className="text-sm font-semibold text-green-700">
-            Popular Products
-          </span>
-        </div>
+              <div className="relative z-10 min-h-48 bg-gradient-to-r from-green-950/90 to-green-800/50 p-6 sm:p-10">
+                <p className="text-sm font-bold text-yellow-300">
+                  WELCOME TO APNA DUKAN
+                </p>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {filteredProducts.map((product) => (
-            <div
-              key={product.id}
-              className="rounded-xl bg-white p-3 shadow-sm"
-            >
-              <div className="flex h-28 items-center justify-center rounded-lg bg-green-50 text-6xl">
-                {product.emoji}
+                <h2 className="mt-3 text-3xl font-black sm:text-4xl">
+                  {banners[bannerIndex]?.name}
+                </h2>
+
+                <p className="mt-2 max-w-lg text-sm">
+                  {banners[bannerIndex]?.description ||
+                    "रोजमर्रा का सामान, आपके घर तक।"}
+                </p>
+
+                <a
+                  href={banners[bannerIndex]?.link || "#products"}
+                  className="mt-5 inline-block rounded-lg bg-yellow-400 px-5 py-3 font-bold text-green-950"
+                >
+                  खरीदारी शुरू करें →
+                </a>
               </div>
 
-              <h3 className="mt-3 font-bold">{product.name}</h3>
-              <p className="text-sm text-gray-500">{product.unit}</p>
-
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="font-extrabold">
-                  ₹{product.price}
-                </span>
-
-                {cart[product.id] ? (
-                  <div className="flex items-center gap-2 rounded-lg bg-green-700 px-2 py-1 text-white">
-                    <button onClick={() => removeFromCart(product.id)}>
-                      -
-                    </button>
-                    <span>{cart[product.id]}</span>
-                    <button onClick={() => addToCart(product.id)}>
-                      +
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => addToCart(product.id)}
-                    className="rounded-lg border border-green-700 px-3 py-1 font-bold text-green-700"
-                  >
-                    ADD +
-                  </button>
-                )}
-              </div>
+              {banners.length > 1 && (
+                <div className="absolute bottom-3 right-4 z-20 flex gap-2">
+                  {banners.map((banner, index) => (
+                    <button
+                      key={banner.id}
+                      onClick={() => setBannerIndex(index)}
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        bannerIndex === index
+                          ? "bg-yellow-400"
+                          : "bg-white/60"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="rounded-2xl bg-gradient-to-r from-green-900 to-green-600 p-7 text-white">
+              <p className="font-bold text-yellow-300">
+                WELCOME TO APNA DUKAN
+              </p>
+              <h2 className="mt-3 text-3xl font-black">
+                अब खरीदारी होगी आसान!
+              </h2>
+              <p className="mt-2">
+                रोजमर्रा का सामान, आपके घर तक।
+              </p>
+            </div>
+          )}
+        </section>
 
-        {filteredProducts.length === 0 && (
-          <p className="py-8 text-center text-gray-500">
-            कोई सामान नहीं मिला।
-          </p>
+        {/* CATEGORIES */}
+        <section className="pt-8">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-black">
+              श्रेणियां
+            </h2>
+
+            <button
+              onClick={() => setSelectedCategory("")}
+              className="text-sm font-bold text-green-700"
+            >
+              सभी देखें
+            </button>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto pb-3">
+            {categories.map((category) => (
+              <button
+                key={category.id}
+                onClick={() =>
+                  setSelectedCategory(
+                    selectedCategory === category.name
+                      ? ""
+                      : category.name
+                  )
+                }
+                className={`flex min-w-24 flex-col items-center gap-2 rounded-xl border p-3 ${
+                  selectedCategory === category.name
+                    ? "border-green-700 bg-green-50"
+                    : "border-gray-100 bg-white"
+                }`}
+              >
+                {category.image ? (
+                  <img
+                    src={category.image}
+                    alt={category.name}
+                    className="h-10 w-10 object-contain"
+                  />
+                ) : (
+                  <span className="text-3xl">
+                    {emojiMap[category.name] || "🛍️"}
+                  </span>
+                )}
+
+                <span className="text-center text-xs font-bold">
+                  {category.name}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* TRENDING PRODUCTS */}
+        {!search && !selectedCategory && trendingProducts.length > 0 && (
+          <section className="pt-7">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-black">
+                🔥 Trending Products
+              </h2>
+              <span className="text-xs font-semibold text-green-700">
+                लोकप्रिय सामान
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {trendingProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
 
+        {/* ALL PRODUCTS */}
+        <section id="products" className="py-8">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-black">
+              {selectedCategory || "सभी सामान"}
+            </h2>
+
+            <span className="text-xs font-semibold text-green-700">
+              {filteredProducts.length} Products
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="py-16 text-center">
+              <div className="text-4xl">🛍️</div>
+              <p className="mt-3 font-semibold">
+                सामान लोड हो रहा है...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="rounded-xl bg-red-50 p-5 text-center text-red-700">
+              {error}
+              <button
+                onClick={() => window.location.reload()}
+                className="mt-3 block w-full font-bold"
+              >
+                दोबारा कोशिश करें
+              </button>
+            </div>
+          ) : filteredProducts.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {filteredProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-gray-500">
+              <p className="text-4xl">🔍</p>
+              <p className="mt-3 font-bold">
+                कोई सामान नहीं मिला।
+              </p>
+              <button
+                onClick={() => {
+                  setSearch("");
+                  setSelectedCategory("");
+                }}
+                className="mt-3 font-bold text-green-700"
+              >
+                सभी सामान देखें
+              </button>
+            </div>
+          )}
+        </section>
+
+      </div>
+
+      {/* CART SUMMARY */}
       {cartCount > 0 && (
-        <div className="sticky bottom-3 z-20 mx-auto max-w-6xl px-4">
-          <div className="flex items-center justify-between rounded-xl bg-green-800 p-4 text-white shadow-xl">
+        <div className="sticky bottom-3 z-30 mx-auto max-w-7xl px-3 sm:px-5">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-green-800 p-4 text-white shadow-xl">
+
             <div>
-              <p className="font-bold">{cartCount} सामान</p>
-              <p className="text-sm">कुल: ₹{total}</p>
+              <p className="font-black">
+                {cartCount} सामान
+              </p>
+              <p className="text-sm">
+                कुल: {money(cartTotal)}
+              </p>
             </div>
 
             <a
               href="/cart"
-              className="rounded-lg bg-yellow-400 px-5 py-3 font-extrabold text-green-950"
+              className="rounded-xl bg-yellow-400 px-5 py-3 font-black text-green-950"
             >
               आगे बढ़ें →
             </a>
+
           </div>
         </div>
       )}
 
-      <footer className="mt-8 bg-gray-900 px-4 py-7 text-center text-white">
-        <h2 className="text-xl font-black">Apna Dukan</h2>
+      {/* FOOTER */}
+      <footer className="mt-8 bg-gray-950 px-4 py-9 text-center text-white">
+        <img
+          src="/logo.webp"
+          alt="Apna Dukan"
+          className="mx-auto mb-3 h-14 w-14 object-contain"
+        />
+
+        <h2 className="text-2xl font-black">
+          Apna Dukan
+        </h2>
+
         <p className="mt-2 text-sm text-gray-300">
           हर घर की जरूरत, अब आसान!
         </p>
-        <p className="mt-4 text-xs text-gray-400">
+
+        <div className="mt-5 flex justify-center gap-5 text-sm">
+          <a href="/profile">My Account</a>
+          <a href="/cart">My Cart</a>
+          <a href="/login">Login</a>
+        </div>
+
+        <p className="mt-6 text-xs text-gray-500">
           © 2026 Apna Dukan. All rights reserved.
         </p>
       </footer>
+
     </main>
   );
 }
