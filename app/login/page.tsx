@@ -19,17 +19,22 @@ export default function LoginPage() {
 
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: { full_name: name },
-            emailRedirectTo: `${window.location.origin}/login`,
           },
         });
 
         if (error) throw error;
-        setMessage("Registration successful! Email par verification link check karein.");
+
+        if (data.session) {
+          window.location.href = "/profile";
+          return;
+        }
+
+        setMessage("Account bana, lekin automatic login nahi hua. Supabase settings check karein.");
       } else if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -37,14 +42,15 @@ export default function LoginPage() {
         });
 
         if (error) throw error;
-        window.location.href = "/";
+        window.location.href = "/profile";
+        return;
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
 
         if (error) throw error;
-        setMessage("Password reset link aapke email par bhej diya gaya hai.");
+        setMessage("Password reset link email par bhej diya gaya hai.");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Kuch galat ho gaya.");
@@ -54,16 +60,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-lg">
-        <div className="text-center mb-7">
-          <img src="/logo.webp" alt="Apna Dukan" className="mx-auto h-20 w-20 object-contain" />
-          <h1 className="mt-3 text-2xl font-extrabold text-green-700">Apna Dukan</h1>
-          <p className="mt-1 text-sm text-gray-500">हर घर की जरूरत, अब आसान!</p>
-        </div>
+        <img src="/logo.webp" alt="Apna Dukan" className="mx-auto h-20 w-20 object-contain" />
 
-        <h2 className="mb-5 text-xl font-bold text-gray-800">
-          {mode === "login" ? "Login karein" : mode === "signup" ? "Naya account banayein" : "Password reset karein"}
+        <h1 className="mt-3 text-center text-2xl font-black text-green-700">
+          Apna Dukan
+        </h1>
+
+        <h2 className="my-6 text-xl font-bold">
+          {mode === "login" ? "Login Karein" : mode === "signup" ? "Naya Account Banayein" : "Password Reset"}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -72,8 +78,8 @@ export default function LoginPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Aapka poora naam"
-              className="w-full rounded-lg border p-3 outline-green-600"
+              placeholder="Poora Naam"
+              className="w-full rounded-lg border p-3"
             />
           )}
 
@@ -82,8 +88,8 @@ export default function LoginPage() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email address"
-            className="w-full rounded-lg border p-3 outline-green-600"
+            placeholder="Email Address"
+            className="w-full rounded-lg border p-3"
           />
 
           {mode !== "forgot" && (
@@ -93,16 +99,16 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password (kam se kam 6 characters)"
-              className="w-full rounded-lg border p-3 outline-green-600"
+              placeholder="Password"
+              className="w-full rounded-lg border p-3"
             />
           )}
 
           <button
             disabled={loading}
-            className="w-full rounded-lg bg-green-600 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-60"
+            className="w-full rounded-lg bg-green-700 p-3 font-bold text-white"
           >
-            {loading ? "Please wait..." : mode === "login" ? "Login karein" : mode === "signup" ? "Register karein" : "Reset link bhejein"}
+            {loading ? "Please Wait..." : mode === "login" ? "Login" : mode === "signup" ? "Register Now" : "Reset Password"}
           </button>
         </form>
 
@@ -115,21 +121,21 @@ export default function LoginPage() {
         <div className="mt-6 space-y-3 text-center text-sm">
           {mode === "login" && (
             <>
-              <button onClick={() => { setMode("forgot"); setMessage(""); }} className="text-green-700">
-                Password bhool gaye?
+              <button onClick={() => setMode("forgot")} className="text-green-700">
+                Forgot Password?
               </button>
               <p>
-                Naya account?{" "}
-                <button onClick={() => { setMode("signup"); setMessage(""); }} className="font-bold text-green-700">
-                  Register karein
+                Naye Customer?
+                <button onClick={() => setMode("signup")} className="ml-1 font-bold text-green-700">
+                  Register Karein
                 </button>
               </p>
             </>
           )}
 
           {mode !== "login" && (
-            <button onClick={() => { setMode("login"); setMessage(""); }} className="font-bold text-green-700">
-              Wapas Login par jayein
+            <button onClick={() => setMode("login")} className="font-bold text-green-700">
+              Back to Login
             </button>
           )}
         </div>
