@@ -74,9 +74,18 @@ export default function Home() {
             >
               {language === "hi" ? "English" : "हिन्दी"}
             </button>
-            <div className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">
-              🛒 {cartCount}
-            </div>
+            <div className="flex items-center gap-2">
+  <a
+    href="/login"
+    className="rounded-lg border border-green-700 px-3 py-2 text-sm font-bold text-green-700"
+  >
+    Login
+  </a>
+
+  <div className="rounded-xl bg-green-700 px-3 py-2 text-sm font-bold text-white">
+    🛒 {cartCount}
+  </div>
+</div>
           </div>
         </div>
       </header>
