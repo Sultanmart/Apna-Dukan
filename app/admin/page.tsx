@@ -19,10 +19,14 @@ export default function AdminPage() {
   const [token, setToken] = useState("");
   const [email, setEmail] = useState(ADMIN_EMAIL);
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [partners, setPartners] = useState<Partner[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+
+  const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -30,106 +34,182 @@ export default function AdminPage() {
 
   async function loadPartners(currentToken: string) {
     const response = await fetch("/api/admin/delivery-partners", {
-      headers: { Authorization: `Bearer ${currentToken}` },
+      headers: {
+        Authorization: `Bearer ${currentToken}`,
+      },
+      cache: "no-store",
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Delivery boys load nahi hue");
+      throw new Error(data.error || "Delivery Boys load nahi hue");
     }
 
     setPartners(data.partners || []);
   }
 
-  async function checkAdmin(session: any) {
-    if (!session) {
-      setToken("");
-      setPartners([]);
-      setLoading(false);
-      return;
-    }
-
-    if (session.user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-      await supabase.auth.signOut();
-      setToken("");
-      setPartners([]);
-      setError("Aapke account ko Admin access nahi hai.");
-      setLoading(false);
-      return;
-    }
-
+  async function checkSession() {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const isRecovery = params.get("reset") === "1";
+
+      const { data } = await supabase.auth.getSession();
+      const session = data.session;
+
+      if (isRecovery && session) {
+        setMode("reset");
+        setLoading(false);
+        return;
+      }
+
+      if (!session) {
+        setMode("login");
+        setLoading(false);
+        return;
+      }
+
+      if (session.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        await supabase.auth.signOut();
+        setError("Sirf Admin account ko access hai.");
+        setLoading(false);
+        return;
+      }
+
       setToken(session.access_token);
       await loadPartners(session.access_token);
     } catch (err: any) {
-      setError(err.message || "Dashboard load nahi hua");
+      setError(err.message || "Error");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   useEffect(() => {
-    let mounted = true;
+    checkSession();
 
-    async function start() {
-      const { data } = await supabase.auth.getSession();
-      if (mounted) await checkAdmin(data.session);
-    }
-
-    start();
+    const { data } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          setMode("reset");
+        }
+      }
+    );
 
     return () => {
-      mounted = false;
+      data.subscription.unsubscribe();
     };
   }, []);
 
   async function adminLogin(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
     setError("");
     setMessage("");
-    setSaving(true);
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-
-    if (error) {
-      setError(error.message);
-      setSaving(false);
-      return;
-    }
-
-    if (data.user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-      await supabase.auth.signOut();
-      setError("Sirf Admin account se login kar sakte hain.");
-      setSaving(false);
-      return;
-    }
 
     try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) throw error;
+
+      if (data.user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        await supabase.auth.signOut();
+        throw new Error("Yeh Admin account nahi hai.");
+      }
+
       setToken(data.session.access_token);
       await loadPartners(data.session.access_token);
       setPassword("");
     } catch (err: any) {
-      setError(err.message || "Dashboard load nahi hua");
+      setError(err.message || "Login failed");
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
   }
 
-  async function addPartner(e: React.FormEvent) {
+  async function forgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      if (email.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        throw new Error("Sahi Admin Email daalein.");
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        ADMIN_EMAIL,
+        {
+          redirectTo: `${window.location.origin}/admin?reset=1`,
+        }
+      );
+
+      if (error) throw error;
+
+      setMessage(
+        "Password Reset link aapke Admin Email par bhej diya gaya hai. Inbox aur Spam folder check karein."
+      );
+    } catch (err: any) {
+      setError(err.message || "Reset link nahi bheja ja saka.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updatePassword(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setMessage("");
 
-    if (!name.trim() || !phone.trim() || !newPassword) {
-      setError("Name, mobile aur password tino bharein.");
+    if (newPassword.length < 8) {
+      setError("Password kam se kam 8 characters ka rakhein.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("Dono Password match nahi kar rahe.");
       return;
     }
 
     setSaving(true);
+
+    try {
+      const { data } = await supabase.auth.getSession();
+
+      if (!data.session) {
+        throw new Error("Reset link expire ho gaya. Dobara reset link mangwayein.");
+      }
+
+      if (data.session.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        throw new Error("Admin account verify nahi hua.");
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) throw error;
+
+      setNewPassword("");
+      setConfirmPassword("");
+      setMessage("Password successfully update ho gaya. Aap Dashboard par ja sakte hain.");
+      setMode("login");
+    } catch (err: any) {
+      setError(err.message || "Password update nahi hua.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addPartner(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    setMessage("");
 
     try {
       const response = await fetch("/api/admin/delivery-partners", {
@@ -147,18 +227,18 @@ export default function AdminPage() {
 
       const data = await response.json();
 
-      if (!response.ok) throw new Error(data.error || "Delivery boy add nahi hua");
+      if (!response.ok) throw new Error(data.error || "Add failed");
 
       setName("");
       setPhone("");
       setNewPassword("");
-      setMessage("Delivery boy successfully add ho gaya.");
+      setMessage("Delivery Boy successfully add ho gaya.");
       await loadPartners(token);
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
   }
 
   async function togglePartner(partner: Partner) {
@@ -180,23 +260,26 @@ export default function AdminPage() {
 
       const data = await response.json();
 
-      if (!response.ok) throw new Error(data.error || "Status update nahi hua");
+      if (!response.ok) throw new Error(data.error || "Status update failed");
 
-      setMessage("Delivery boy ka status update ho gaya.");
       await loadPartners(token);
+      setMessage("Delivery Boy ka status update ho gaya.");
     } catch (err: any) {
       setError(err.message);
     }
   }
 
-  async function changePassword(partner: Partner) {
-    if (!newPassword || newPassword.length < 6) {
-      setError("Naya password kam se kam 6 characters ka hona chahiye.");
+  async function changePartnerPassword(partner: Partner) {
+    const value = window.prompt(
+      `${partner.name} ka naya password (minimum 8 characters)`
+    );
+
+    if (!value) return;
+
+    if (value.length < 8) {
+      setError("Password kam se kam 8 characters ka rakhein.");
       return;
     }
-
-    setError("");
-    setMessage("");
 
     try {
       const response = await fetch("/api/admin/delivery-partners", {
@@ -207,16 +290,15 @@ export default function AdminPage() {
         },
         body: JSON.stringify({
           id: partner.id,
-          password: newPassword,
+          password: value,
         }),
       });
 
       const data = await response.json();
 
-      if (!response.ok) throw new Error(data.error || "Password change nahi hua");
+      if (!response.ok) throw new Error(data.error || "Password update failed");
 
-      setNewPassword("");
-      setMessage(`${partner.name} ka password change ho gaya.`);
+      setMessage("Delivery Boy ka Password change ho gaya.");
     } catch (err: any) {
       setError(err.message);
     }
@@ -226,163 +308,280 @@ export default function AdminPage() {
     await supabase.auth.signOut();
     setToken("");
     setPartners([]);
-    setError("");
+    setPassword("");
     setMessage("");
+    setError("");
+    setMode("login");
   }
 
   if (loading) {
-    return <main className="p-8 text-center">Loading...</main>;
-  }
-
-  if (!token) {
     return (
-      <main className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-        <form
-          onSubmit={adminLogin}
-          className="bg-white w-full max-w-md rounded-xl shadow p-6 space-y-4"
-        >
-          <h1 className="text-2xl font-bold text-center">Apna Dukan Admin</h1>
-          <p className="text-center text-gray-500">Admin Login</p>
-
-          {error && <p className="bg-red-100 text-red-700 p-3 rounded">{error}</p>}
-
-          <div>
-            <label className="block mb-1">Admin Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border rounded-lg p-3"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border rounded-lg p-3"
-              placeholder="Admin password"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full bg-green-600 text-white rounded-lg p-3 font-semibold disabled:opacity-50"
-          >
-            {saving ? "Login ho raha hai..." : "Admin Login"}
-          </button>
-        </form>
+      <main className="min-h-screen grid place-items-center">
+        Loading Admin...
       </main>
     );
   }
 
   return (
     <main className="min-h-screen bg-gray-100 p-4 md:p-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <header className="bg-white rounded-xl shadow p-5 flex justify-between items-center gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">Apna Dukan Admin</h1>
-            <p className="text-sm text-gray-500">{ADMIN_EMAIL}</p>
+      <div className="max-w-5xl mx-auto">
+
+        {!token && (
+          <div className="max-w-md mx-auto mt-10 bg-white rounded-2xl shadow p-6">
+
+            <h1 className="text-3xl font-black text-center text-green-700">
+              Apna Dukan
+            </h1>
+
+            <p className="text-center text-gray-500 mt-2">
+              Admin Control Panel
+            </p>
+
+            {error && (
+              <p className="mt-4 bg-red-100 text-red-700 p-3 rounded-lg">
+                {error}
+              </p>
+            )}
+
+            {message && (
+              <p className="mt-4 bg-green-100 text-green-700 p-3 rounded-lg">
+                {message}
+              </p>
+            )}
+
+            {mode === "login" && (
+              <form onSubmit={adminLogin} className="mt-6 space-y-4">
+
+                <label className="block font-bold">Admin User ID / Email</label>
+
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full border rounded-xl p-3"
+                  required
+                />
+
+                <label className="block font-bold">Password</label>
+
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Admin Password"
+                  className="w-full border rounded-xl p-3"
+                  required
+                />
+
+                <button
+                  disabled={saving}
+                  className="w-full bg-green-700 text-white p-3 rounded-xl font-bold"
+                >
+                  {saving ? "Please wait..." : "Admin Login"}
+                </button>
+
+                <div className="flex justify-between text-sm gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setMessage("");
+                      setMode("forgot");
+                    }}
+                    className="text-green-700 font-bold"
+                  >
+                    Forgot Password?
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(ADMIN_EMAIL);
+                      setMessage("Aapka Admin User ID: " + ADMIN_EMAIL);
+                      setError("");
+                    }}
+                    className="text-green-700 font-bold"
+                  >
+                    Forgot User ID?
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {mode === "forgot" && (
+              <form onSubmit={forgotPassword} className="mt-6 space-y-4">
+
+                <h2 className="text-xl font-bold">Reset Admin Password</h2>
+
+                <p className="text-sm text-gray-600">
+                  Reset link aapke registered Admin Email par bheja jayega.
+                </p>
+
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full border rounded-xl p-3"
+                  required
+                />
+
+                <button
+                  disabled={saving}
+                  className="w-full bg-green-700 text-white p-3 rounded-xl font-bold"
+                >
+                  {saving ? "Sending..." : "Send Reset Link"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                    setMessage("");
+                  }}
+                  className="w-full border p-3 rounded-xl font-bold"
+                >
+                  Back to Login
+                </button>
+              </form>
+            )}
+
+            {mode === "reset" && (
+              <form onSubmit={updatePassword} className="mt-6 space-y-4">
+
+                <h2 className="text-xl font-bold">Create New Password</h2>
+
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New Password"
+                  minLength={8}
+                  className="w-full border rounded-xl p-3"
+                  required
+                />
+
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm New Password"
+                  minLength={8}
+                  className="w-full border rounded-xl p-3"
+                  required
+                />
+
+                <button
+                  disabled={saving}
+                  className="w-full bg-green-700 text-white p-3 rounded-xl font-bold"
+                >
+                  {saving ? "Updating..." : "Update Password"}
+                </button>
+              </form>
+            )}
+
           </div>
-          <button onClick={logout} className="bg-red-600 text-white px-4 py-2 rounded-lg">
-            Logout
-          </button>
-        </header>
+        )}
 
-        {message && <p className="bg-green-100 text-green-700 p-3 rounded">{message}</p>}
-        {error && <p className="bg-red-100 text-red-700 p-3 rounded">{error}</p>}
+        {token && (
+          <>
+            <header className="bg-white rounded-2xl shadow p-5 flex justify-between items-center gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-green-800">
+                  Apna Dukan Admin
+                </h1>
+                <p className="text-gray-500">{ADMIN_EMAIL}</p>
+              </div>
 
-        <section className="bg-white rounded-xl shadow p-5">
-          <h2 className="text-xl font-bold mb-4">Delivery Boy Add Karein</h2>
+              <button
+                onClick={logout}
+                className="bg-red-600 text-white px-5 py-3 rounded-xl font-bold"
+              >
+                Logout
+              </button>
+            </header>
 
-          <form onSubmit={addPartner} className="grid gap-3 md:grid-cols-2">
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Delivery boy ka naam"
-              className="border rounded-lg p-3"
-              required
-            />
+            {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
+            {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
 
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Mobile number"
-              className="border rounded-lg p-3"
-              required
-            />
+            <section className="mt-6 bg-white rounded-2xl shadow p-5">
+              <h2 className="text-xl font-black mb-4">+ Add Delivery Boy</h2>
 
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Login password (minimum 6 characters)"
-              className="border rounded-lg p-3 md:col-span-2"
-              minLength={6}
-              required
-            />
+              <form onSubmit={addPartner} className="grid gap-3 md:grid-cols-2">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Delivery Boy Name"
+                  className="border rounded-xl p-3"
+                  required
+                />
 
-            <button
-              disabled={saving}
-              className="bg-green-600 text-white rounded-lg p-3 font-semibold md:col-span-2 disabled:opacity-50"
-            >
-              {saving ? "Please wait..." : "Add Delivery Boy"}
-            </button>
-          </form>
-        </section>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="10 Digit Mobile Number"
+                  className="border rounded-xl p-3"
+                  required
+                />
 
-        <section className="bg-white rounded-xl shadow p-5">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold">Delivery Boys ({partners.length})</h2>
-            <button
-              onClick={() => loadPartners(token)}
-              className="border rounded-lg px-3 py-2"
-            >
-              Refresh
-            </button>
-          </div>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Login Password (8 characters minimum)"
+                  className="border rounded-xl p-3"
+                  minLength={8}
+                  required
+                />
 
-          {partners.length === 0 ? (
-            <p className="text-gray-500">Abhi koi delivery boy nahi hai.</p>
-          ) : (
-            <div className="space-y-4">
+                <button
+                  disabled={saving}
+                  className="bg-green-700 text-white rounded-xl p-3 font-bold"
+                >
+                  {saving ? "Adding..." : "Add Delivery Boy"}
+                </button>
+              </form>
+            </section>
+
+            <section className="mt-6 bg-white rounded-2xl shadow p-5">
+              <h2 className="text-xl font-black">
+                Delivery Boys ({partners.length})
+              </h2>
+
               {partners.map((partner) => (
-                <div key={partner.id} className="border rounded-lg p-4 space-y-3">
-                  <div className="flex flex-wrap justify-between gap-2">
+                <div key={partner.id} className="border rounded-xl p-4 mt-4">
+                  <div className="flex justify-between flex-wrap gap-2">
                     <div>
                       <h3 className="font-bold">{partner.name}</h3>
-                      <p className="text-gray-500">{partner.phone || "Mobile nahi diya"}</p>
+                      <p className="text-gray-500">{partner.phone}</p>
                     </div>
-                    <span className={partner.active ? "text-green-700" : "text-red-700"}>
+
+                    <span className={partner.active ? "text-green-700 font-bold" : "text-red-600 font-bold"}>
                       {partner.active ? "Active" : "Disabled"}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex gap-2 flex-wrap mt-3">
                     <button
                       onClick={() => togglePartner(partner)}
-                      className="bg-blue-600 text-white px-3 py-2 rounded-lg"
+                      className="bg-blue-600 text-white rounded-lg px-4 py-2"
                     >
                       {partner.active ? "Disable" : "Enable"}
                     </button>
 
                     <button
-                      onClick={() => changePassword(partner)}
-                      className="bg-orange-600 text-white px-3 py-2 rounded-lg"
+                      onClick={() => changePartnerPassword(partner)}
+                      className="bg-orange-600 text-white rounded-lg px-4 py-2"
                     >
                       Change Password
                     </button>
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-        </section>
+            </section>
+          </>
+        )}
+
       </div>
     </main>
   );
