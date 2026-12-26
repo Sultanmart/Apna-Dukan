@@ -16,7 +16,7 @@ const allowedStatuses = [
   "Delivered",
 ];
 
-async function getDeliveryPartner(req: NextRequest) {
+type DeliveryPartner = { id: string; user_id: string; name: string; phone: string | null; active: boolean };\ntype PartnerResult = { partner: DeliveryPartner; status: 200 } | { error: string; status: number };\n\nasync function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
   const authHeader = req.headers.get("authorization");
   const token = authHeader?.replace(/^Bearer\s+/i, "");
 
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   try {
     const result = await getDeliveryPartner(req);
 
-    if (!("partner" in result)) {
+    if ("error" in result) {
       return NextResponse.json(
         { error: result.error },
         { status: result.status }
