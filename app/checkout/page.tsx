@@ -158,7 +158,7 @@ export default function CheckoutPage() {
       }));
       const mapsLink = latitude !== null && longitude !== null ? mapsUrl(latitude, longitude) : "";
       const { data, error: insertError } = await supabase.from("orders").insert({
-        user_id: user.id, customer_name: name.trim(), phone: phone.trim(),
+        user_id: user.id, customer_id: user.id, customer_name: name.trim(), phone: phone.trim(),
         address: address.trim(), city: city.trim(), pincode: pincode.trim(),
         latitude, longitude, maps_link: mapsLink, items: billItems,
         subtotal, delivery_charge: DELIVERY_CHARGE, total_amount: total, total,
