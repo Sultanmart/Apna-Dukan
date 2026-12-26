@@ -16,7 +16,10 @@ const allowedStatuses = [
   "Delivered",
 ];
 
-type DeliveryPartner = { id: string; user_id: string; name: string; phone: string | null; active: boolean };\ntype PartnerResult = { partner: DeliveryPartner; status: 200 } | { error: string; status: number };\n\nasync function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
+type DeliveryPartner = { id: string; user_id: string; name: string; phone: string | null; active: boolean };
+type PartnerResult = { partner: DeliveryPartner; status: 200 } | { error: string; status: number };
+
+async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
   const authHeader = req.headers.get("authorization");
   const token = authHeader?.replace(/^Bearer\s+/i, "");
 
