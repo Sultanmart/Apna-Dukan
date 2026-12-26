@@ -7,21 +7,23 @@ export const dynamic = "force-dynamic";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const adminEmail = "ashuraza456@gmail.com";
+const adminEmail = (process.env.ADMIN_EMAIL || "ashuraza456@gmail.com").toLowerCase();
 
 const adminSupabase = createClient(url, serviceKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false,
+  },
 });
 
 async function authorize(req: NextRequest) {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = req.headers
+    .get("authorization")
+    ?.replace(/^Bearer\s+/i, "");
 
-  if (!token || !adminEmail) return false;
+  if (!token) return false;
 
-  const userClient = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
+  const userClient = createClient(url, anonKey);
   const { data, error } = await userClient.auth.getUser(token);
 
   return (
@@ -35,7 +37,6 @@ function responseError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
-// GET: Delivery Boys की सूची
 export async function GET(req: NextRequest) {
   try {
     if (!(await authorize(req))) {
@@ -44,13 +45,14 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await adminSupabase
       .from("delivery_partners")
-      .select("id, auth_user_id, name, phone, active, created_at")
+      .select("id, user_id, name, phone, active, created_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
 
     return NextResponse.json({ partners: data || [] });
   } catch (error) {
+    console.error("Delivery GET error:", error);
     return responseError(
       error instanceof Error ? error.message : "Server error",
       500
@@ -58,7 +60,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST: नया Delivery Boy बनाना
 export async function POST(req: NextRequest) {
   let createdUserId: string | null = null;
 
@@ -68,7 +69,6 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").replace(/\D/g, "");
     const password = String(body.password || "");
@@ -81,28 +81,26 @@ export async function POST(req: NextRequest) {
       return responseError("Password कम से कम 8 अक्षर का होना चाहिए");
     }
 
-    const email = `${phone}@delivery.apnadukan.local`;
+    const { data: existing, error: existingError } =
+      await adminSupabase
+        .from("delivery_partners")
+        .select("id")
+        .eq("phone", phone)
+        .maybeSingle();
 
-    const { data: existing } = await adminSupabase
-      .from("delivery_partners")
-      .select("id")
-      .eq("phone", phone)
-      .maybeSingle();
-
+    if (existingError) throw existingError;
     if (existing) {
       return responseError("यह मोबाइल नंबर पहले से मौजूद है");
     }
+
+    const email = `${phone}@delivery.apnadukan.local`;
 
     const { data: authData, error: authError } =
       await adminSupabase.auth.admin.createUser({
         email,
         password,
         email_confirm: true,
-        user_metadata: {
-          name,
-          phone,
-          role: "delivery",
-        },
+        user_metadata: { name, phone, role: "delivery" },
       });
 
     if (authError) throw authError;
@@ -112,7 +110,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await adminSupabase
       .from("delivery_partners")
       .insert({
-        auth_user_id: createdUserId,
+        user_id: createdUserId,
         name,
         phone,
         active: true,
@@ -122,6 +120,7 @@ export async function POST(req: NextRequest) {
 
     if (error) {
       await adminSupabase.auth.admin.deleteUser(createdUserId);
+      createdUserId = null;
       throw error;
     }
 
@@ -131,6 +130,8 @@ export async function POST(req: NextRequest) {
       await adminSupabase.auth.admin.deleteUser(createdUserId);
     }
 
+    console.error("Delivery POST error:", error);
+
     return responseError(
       error instanceof Error ? error.message : "Delivery Boy नहीं बना",
       500
@@ -138,7 +139,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// PATCH: नाम, Password या Active Status बदलना
 export async function PATCH(req: NextRequest) {
   try {
     if (!(await authorize(req))) {
@@ -170,7 +170,7 @@ export async function PATCH(req: NextRequest) {
       updates.active = body.active;
     }
 
-    if (body.name || body.active !== undefined) {
+    if (Object.keys(updates).length > 0) {
       const { error } = await adminSupabase
         .from("delivery_partners")
         .update(updates)
@@ -185,7 +185,7 @@ export async function PATCH(req: NextRequest) {
       }
 
       const { error } = await adminSupabase.auth.admin.updateUserById(
-        partner.auth_user_id,
+        partner.user_id,
         { password: body.password }
       );
 
@@ -194,6 +194,8 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    console.error("Delivery PATCH error:", error);
+
     return responseError(
       error instanceof Error ? error.message : "Update नहीं हुआ",
       500
