@@ -67,8 +67,8 @@ export async function POST(req: NextRequest) {
     }
     const { data: order, error } = await db.from("orders").insert({
       user_id: authData.user.id, customer_id: authData.user.id, customer_name: name, phone,
-      address, city, pincode, latitude: Number.isFinite(Number(body.latitude)) ? body.latitude : null,
-      longitude: Number.isFinite(Number(body.longitude)) ? body.longitude : null,
+      address, city, pincode, latitude: typeof body.latitude === "number" && Number.isFinite(body.latitude) ? body.latitude : null,
+      longitude: typeof body.longitude === "number" && Number.isFinite(body.longitude) ? body.longitude : null,
       maps_link: String(body.maps_link || ""), items: safeItems, subtotal, delivery_charge: 0,
       total_amount: subtotal, total: subtotal, payment_method: method, payment_status: "pending",
       status: "pending", order_status: "pending",
