@@ -30,12 +30,24 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.orderId || "");
     if (!id) return NextResponse.json({ error: "Order ID required" }, { status: 400 });
     const updates: Record<string, unknown> = {};
-    if (typeof body.order_status === "string") updates.order_status = body.order_status;
+    const allowedStatuses = ["pending", "Accepted", "Picked Up", "Out for Delivery", "Delivered", "Cancelled"];
+    if (typeof body.order_status === "string") {
+      if (!allowedStatuses.includes(body.order_status)) return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
+      updates.order_status = body.order_status;
+      updates.status = body.order_status;
+    }
     if (typeof body.payment_status === "string") {
       if (!["pending", "paid", "failed"].includes(body.payment_status.toLowerCase())) return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
       updates.payment_status = body.payment_status.toLowerCase();
     }
-    if (body.delivery_partner_id === null || typeof body.delivery_partner_id === "string") updates.delivery_partner_id = body.delivery_partner_id;
+    if (body.delivery_partner_id === null || typeof body.delivery_partner_id === "string") {
+      if (typeof body.delivery_partner_id === "string") {
+        const { data: partner, error: partnerError } = await db.from("delivery_partners").select("id").eq("id", body.delivery_partner_id).eq("active", true).maybeSingle();
+        if (partnerError) throw partnerError;
+        if (!partner) return NextResponse.json({ error: "Active delivery partner not found" }, { status: 400 });
+      }
+      updates.delivery_partner_id = body.delivery_partner_id;
+    }
     if (!Object.keys(updates).length) return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
     const { data, error } = await db.from("orders").update(updates).eq("id", id).select("*").single();
     if (error) throw error;
