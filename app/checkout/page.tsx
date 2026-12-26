@@ -27,6 +27,7 @@ const CSV_URL =
 const UPI_ID = "9559868648@ptaxis";
 const WHATSAPP_NUMBER = "919559868648";
 const STORE_NAME = "Apna Dukan";
+const QR_IMAGE = (upiLink: string) => `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(upiLink)}`;
 const DELIVERY_CHARGE = 0;
 
 function parseCSV(text: string): string[][] {
@@ -444,7 +445,7 @@ export default function CheckoutPage() {
     const message = `
 *${STORE_NAME} - ORDER RECEIPT*
 
-Order ID: ${savedOrder.id}
+Bill No: ${billNumber}\nOrder ID: ${savedOrder.id}
 
 Customer: ${savedOrder.name}
 Mobile: ${savedOrder.phone}
@@ -479,8 +480,9 @@ Thank you for shopping with Apna Dukan!
     );
   }
 
+  const billNumber = savedOrder ? `AD-${String(savedOrder.id).replace(/-/g, "").slice(0, 10).toUpperCase()}` : "";
   const upiLink = savedOrder
-    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(STORE_NAME)}&am=${savedOrder.total}&cu=INR&tn=${encodeURIComponent("Order " + savedOrder.id)}`
+    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(STORE_NAME)}&am=${Number(savedOrder.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent("Bill " + billNumber)}`
     : "";
 
   if (loading) {
@@ -558,7 +560,7 @@ Thank you for shopping with Apna Dukan!
             onClick={sendWhatsAppReceipt}
             className="mt-5 w-full rounded-xl bg-green-600 p-4 font-bold text-white"
           >
-            WhatsApp पर Order Receipt भेजें
+            UPI करने के बाद रसीद WhatsApp पर शेयर करें
           </button>
 
           <a
