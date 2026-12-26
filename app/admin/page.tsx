@@ -47,7 +47,7 @@ export default function AdminPage() {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Delivery Boys load nahi hue");
+      throw new Error(data.error || "Delivery Partners load nahi hue");
     }
 
     setPartners(data.partners || []);
@@ -258,7 +258,7 @@ export default function AdminPage() {
       setName("");
       setPhone("");
       setNewPassword("");
-      setMessage("Delivery Boy successfully add ho gaya.");
+      setMessage("Delivery Partner successfully add ho gaya.");
       await loadPartners(token);
     } catch (err: any) {
       setError(err.message);
@@ -289,7 +289,7 @@ export default function AdminPage() {
       if (!response.ok) throw new Error(data.error || "Status update failed");
 
       await loadPartners(token);
-      setMessage("Delivery Boy ka status update ho gaya.");
+      setMessage("Delivery Partner status update ho gaya.");
     } catch (err: any) {
       setError(err.message);
     }
@@ -324,7 +324,7 @@ export default function AdminPage() {
 
       if (!response.ok) throw new Error(data.error || "Password update failed");
 
-      setMessage("Delivery Boy ka Password change ho gaya.");
+      setMessage("Delivery Partner password update ho gaya.");
     } catch (err: any) {
       setError(err.message);
     }
@@ -515,7 +515,7 @@ export default function AdminPage() {
             <header className="bg-white rounded-2xl shadow p-5 flex justify-between items-center gap-3">
               <div>
                 <h1 className="text-2xl font-black text-green-800">
-                  Apna Dukan Admin
+                  Apna Dukan Admin Dashboard
                 </h1>
                 <p className="text-gray-500">{ADMIN_EMAIL}</p>
               </div>
@@ -532,21 +532,21 @@ export default function AdminPage() {
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
 
             <section className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
-              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Sales (loaded orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (Latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Sales (Loaded Orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Pending Payments</p><p className="text-2xl font-black text-orange-600">{pendingPayments}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Delivered Orders</p><p className="text-2xl font-black">{deliveredOrders}</p></div>
             </section>
 
             <section className="mt-6 bg-white rounded-2xl shadow p-5">
-              <h2 className="text-xl font-black mb-4">+ Add Delivery Boy</h2>
+              <h2 className="text-xl font-black mb-4">+ Add Delivery Partner</h2>
 
               <form onSubmit={addPartner} className="grid gap-3 md:grid-cols-2">
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Delivery Boy Name"
+                  placeholder="Delivery Partner Name"
                   className="border rounded-xl p-3"
                   required
                 />
@@ -573,14 +573,14 @@ export default function AdminPage() {
                   disabled={saving}
                   className="bg-green-700 text-white rounded-xl p-3 font-bold"
                 >
-                  {saving ? "Adding..." : "Add Delivery Boy"}
+                  {saving ? "Adding..." : "Add Delivery Partner"}
                 </button>
               </form>
             </section>
 
             <section className="mt-6 bg-white rounded-2xl shadow p-5">
               <h2 className="text-xl font-black">
-                Delivery Boys ({partners.length})
+                Delivery Partners ({partners.length})
               </h2>
 
               <div className="mt-6 border-t pt-5">
@@ -591,8 +591,8 @@ export default function AdminPage() {
                   <p className="mt-1">{order.customer_name} · {order.phone}</p><p className="text-sm">{order.address}, {order.city} - {order.pincode}</p>
                   {(order.items||[]).map((item:any,i:number)=><p key={i} className="text-sm">{item.name} × {item.quantity} = ₹{item.subtotal}</p>)}
                   <p className="mt-2 text-sm">Order: {order.order_status} · Payment: {order.payment_method} / {order.payment_status}</p>
-                  <select value={order.delivery_partner_id||""} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-2 w-full rounded border p-2"><option value="">Assign Delivery Boy</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
-                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded bg-green-700 px-3 py-2 text-xs font-bold text-white">{s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded bg-blue-700 px-3 py-2 text-xs font-bold text-white">Payment Received</button>}</div>
+                  <select value={order.delivery_partner_id||""} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-2 w-full rounded border p-2"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
+                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded bg-green-700 px-3 py-2 text-xs font-bold text-white">{s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded bg-blue-700 px-3 py-2 text-xs font-bold text-white">Payment Received - Mark as Paid</button>}</div>
                 </article>)}
               </div>
 
