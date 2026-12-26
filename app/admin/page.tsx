@@ -6,6 +6,8 @@ import { supabase } from "@/lib/supabase";
 
 const ADMIN_EMAIL = "ashuraza456@gmail.com";
 
+type AdminOrder = { id:string; customer_name:string; phone:string; address:string; city:string; pincode:string; items:any[]; total_amount:number; total:number; payment_method:string; payment_status:string; order_status:string; delivery_partner_id:string|null; maps_link?:string; created_at:string };
+
 type Partner = {
   id: string;
   user_id: string;
@@ -23,6 +25,8 @@ export default function AdminPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [partners, setPartners] = useState<Partner[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [orderBusy, setOrderBusy] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
@@ -47,6 +51,23 @@ export default function AdminPage() {
     }
 
     setPartners(data.partners || []);
+  }
+
+  async function loadOrders(currentToken: string) {
+    const response = await fetch("/api/admin/orders", { headers: { Authorization: `Bearer ${currentToken}` }, cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Orders load nahi hue");
+    setOrders(data.orders || []);
+  }
+  async function updateOrder(orderId: string, patch: Record<string, string | null>) {
+    setOrderBusy(orderId); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/admin/orders", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ orderId, ...patch }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Order update failed");
+      await loadOrders(token); setMessage("Order update ho gaya.");
+    } catch (err: any) { setError(err.message || "Update failed"); }
+    finally { setOrderBusy(""); }
   }
 
   async function checkSession() {
@@ -77,7 +98,7 @@ export default function AdminPage() {
       }
 
       setToken(session.access_token);
-      await loadPartners(session.access_token);
+      await Promise.all([loadPartners(session.access_token), loadOrders(session.access_token)]);
     } catch (err: any) {
       setError(err.message || "Error");
     } finally {
@@ -121,7 +142,7 @@ export default function AdminPage() {
       }
 
       setToken(data.session.access_token);
-      await loadPartners(data.session.access_token);
+      await Promise.all([loadPartners(data.session.access_token), loadOrders(data.session.access_token)]);
       setPassword("");
     } catch (err: any) {
       setError(err.message || "Login failed");
@@ -308,6 +329,7 @@ export default function AdminPage() {
     await supabase.auth.signOut();
     setToken("");
     setPartners([]);
+    setOrders([]);
     setPassword("");
     setMessage("");
     setError("");
@@ -547,6 +569,19 @@ export default function AdminPage() {
               <h2 className="text-xl font-black">
                 Delivery Boys ({partners.length})
               </h2>
+
+              <div className="mt-6 border-t pt-5">
+                <h2 className="text-xl font-black">Orders ({orders.length})</h2>
+                <button onClick={() => loadOrders(token)} className="mt-2 rounded border px-3 py-2">Refresh Orders</button>
+                {orders.map(order => <article key={order.id} className="mt-3 rounded-xl border p-4">
+                  <b>Bill AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()} · ₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b>
+                  <p className="mt-1">{order.customer_name} · {order.phone}</p><p className="text-sm">{order.address}, {order.city} - {order.pincode}</p>
+                  {(order.items||[]).map((item:any,i:number)=><p key={i} className="text-sm">{item.name} × {item.quantity} = ₹{item.subtotal}</p>)}
+                  <p className="mt-2 text-sm">Order: {order.order_status} · Payment: {order.payment_method} / {order.payment_status}</p>
+                  <select value={order.delivery_partner_id||""} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-2 w-full rounded border p-2"><option value="">Assign Delivery Boy</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
+                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded bg-green-700 px-3 py-2 text-xs font-bold text-white">{s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded bg-blue-700 px-3 py-2 text-xs font-bold text-white">Payment Received</button>}</div>
+                </article>)}
+              </div>
 
               {partners.map((partner) => (
                 <div key={partner.id} className="border rounded-xl p-4 mt-4">
