@@ -17,7 +17,7 @@ async function isAdmin(req: NextRequest) {
 }
 export async function GET(req: NextRequest) {
   if (!(await isAdmin(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
-  const { data, error } = await db.from("orders").select("*, delivery_partners(id,name,phone)").order("created_at", { ascending: false }).limit(300);
+  const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const { data: partners, error: partnerError } = await db.from("delivery_partners").select("id,name,phone,active").eq("active", true).order("name");
   if (partnerError) return NextResponse.json({ error: partnerError.message }, { status: 500 });
