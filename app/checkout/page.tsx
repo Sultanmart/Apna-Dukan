@@ -137,8 +137,8 @@ export default function CheckoutPage() {
     if (!name.trim() || !phone.trim() || !address.trim() || !city.trim() || !pincode.trim()) {
       setError("नाम, मोबाइल, पूरा पता, शहर और PIN Code भरें।"); return;
     }
-    if (!/^[6-9]\\d{9}$/.test(phone.trim())) { setError("सही 10 अंकों का मोबाइल नंबर डालें।"); return; }
-    if (!/^\\d{6}$/.test(pincode.trim())) { setError("सही 6 अंकों का PIN Code डालें।"); return; }
+    if (!/^[6-9]\d{9}$/.test(phone.trim())) { setError("सही 10 अंकों का मोबाइल नंबर डालें।"); return; }
+    if (!/^\d{6}$/.test(pincode.trim())) { setError("सही 6 अंकों का PIN Code डालें।"); return; }
 
     setPlacing(true);
     try {
@@ -216,14 +216,14 @@ export default function CheckoutPage() {
     {error && <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">👤 Customer Details</h2>
       <label className="mt-4 block text-sm font-semibold">पूरा नाम</label><input value={name} onChange={e=>setName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="अपना नाम"/>
-      <label className="mt-4 block text-sm font-semibold">मोबाइल नंबर</label><input value={phone} onChange={e=>setPhone(e.target.value.replace(/\\D/g,"").slice(0,10))} maxLength={10} type="tel" className="mt-2 w-full rounded-xl border p-3" placeholder="10 अंकों का मोबाइल"/>
+      <label className="mt-4 block text-sm font-semibold">मोबाइल नंबर</label><input value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,10))} maxLength={10} type="tel" className="mt-2 w-full rounded-xl border p-3" placeholder="10 अंकों का मोबाइल"/>
     </section>
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">📍 Delivery Address</h2>
       <button type="button" onClick={getCurrentLocation} disabled={locating} className="mt-4 w-full rounded-xl bg-green-700 p-3 font-bold text-white disabled:opacity-50">{locating ? "Location मिल रही है..." : "📍 Use Current Location"}</button>
       {latitude !== null && longitude !== null && <p className="mt-2 text-sm text-green-700">Location मिल गई — <a className="underline" target="_blank" rel="noreferrer" href={mapsUrl(latitude,longitude)}>Map देखें</a></p>}
       <label className="mt-4 block text-sm font-semibold">पूरा पता / House No.</label><textarea value={address} onChange={e=>setAddress(e.target.value)} rows={3} className="mt-2 w-full rounded-xl border p-3" placeholder="मकान नंबर, गली, मोहल्ला"/>
       <label className="mt-4 block text-sm font-semibold">City</label><input value={city} onChange={e=>setCity(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="शहर"/>
-      <label className="mt-4 block text-sm font-semibold">PIN Code</label><input value={pincode} onChange={e=>setPincode(e.target.value.replace(/\\D/g,"").slice(0,6))} maxLength={6} className="mt-2 w-full rounded-xl border p-3" placeholder="6 अंकों का PIN"/>
+      <label className="mt-4 block text-sm font-semibold">PIN Code</label><input value={pincode} onChange={e=>setPincode(e.target.value.replace(/\D/g,"").slice(0,6))} maxLength={6} className="mt-2 w-full rounded-xl border p-3" placeholder="6 अंकों का PIN"/>
     </section>
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">🧾 Order Summary ({items.reduce((s,i)=>s+i.quantity,0)} items)</h2>
       {!items.length ? <div className="py-8 text-center"><p className="font-semibold text-red-600">Cart में सामान नहीं मिला।</p><p className="mt-1 text-sm text-gray-500">कृपया Shopping पेज पर सामान Add करें।</p><a href="/cart" className="mt-3 inline-block rounded-lg bg-green-700 px-5 py-3 font-bold text-white">Cart खोलें</a></div> :
