@@ -9,22 +9,27 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const adminEmail = (process.env.ADMIN_EMAIL || "ashuraza456@gmail.com").toLowerCase();
 
-const adminSupabase = createClient(url, serviceKey, {
+const db = createClient(url, serviceKey, {
   auth: {
     autoRefreshToken: false,
     persistSession: false,
   },
 });
 
+function fail(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status });
+}
+
 async function authorize(req: NextRequest) {
   const token = req.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "");
 
-  if (!token) return false;
+  if (!token || !adminEmail) return false;
 
-  const userClient = createClient(url, anonKey);
-  const { data, error } = await userClient.auth.getUser(token);
+  const authClient = createClient(url, anonKey);
+
+  const { data, error } = await authClient.auth.getUser(token);
 
   return (
     !error &&
@@ -33,81 +38,84 @@ async function authorize(req: NextRequest) {
   );
 }
 
-function responseError(message: string, status = 400) {
-  return NextResponse.json({ error: message }, { status });
-}
-
+// GET: Delivery Boy List
 export async function GET(req: NextRequest) {
   try {
     if (!(await authorize(req))) {
-      return responseError("Admin access denied", 401);
+      return fail("Admin access denied", 401);
     }
 
-    const { data, error } = await adminSupabase
+    const { data, error } = await db
       .from("delivery_partners")
       .select("id, user_id, name, phone, active, created_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
 
-    return NextResponse.json({ partners: data || [] });
-  } catch (error) {
-    console.error("Delivery GET error:", error);
-    return responseError(
-      error instanceof Error ? error.message : "Server error",
-      500
-    );
+    return NextResponse.json({
+      partners: data || [],
+    });
+  } catch (error: any) {
+    return fail(error.message || "Server error", 500);
   }
 }
 
+// POST: Create Delivery Boy
 export async function POST(req: NextRequest) {
   let createdUserId: string | null = null;
 
   try {
     if (!(await authorize(req))) {
-      return responseError("Admin access denied", 401);
+      return fail("Admin access denied", 401);
     }
 
     const body = await req.json();
+
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").replace(/\D/g, "");
     const password = String(body.password || "");
 
-    if (!name) return responseError("नाम जरूरी है");
+    if (!name) return fail("Delivery Boy ka naam zaroori hai");
+
     if (!/^[6-9]\d{9}$/.test(phone)) {
-      return responseError("सही 10 अंकों का मोबाइल नंबर डालें");
+      return fail("Sahi 10 digit mobile number daalein");
     }
+
     if (password.length < 8) {
-      return responseError("Password कम से कम 8 अक्षर का होना चाहिए");
+      return fail("Password kam se kam 8 characters ka hona chahiye");
     }
 
-    const { data: existing, error: existingError } =
-      await adminSupabase
-        .from("delivery_partners")
-        .select("id")
-        .eq("phone", phone)
-        .maybeSingle();
+    const { data: existing, error: checkError } = await db
+      .from("delivery_partners")
+      .select("id")
+      .eq("phone", phone)
+      .maybeSingle();
 
-    if (existingError) throw existingError;
+    if (checkError) throw checkError;
+
     if (existing) {
-      return responseError("यह मोबाइल नंबर पहले से मौजूद है");
+      return fail("Yeh mobile number pehle se registered hai");
     }
 
-    const email = `${phone}@delivery.apnadukan.local`;
+    const loginEmail = `${phone}@delivery.apnadukan.local`;
 
     const { data: authData, error: authError } =
-      await adminSupabase.auth.admin.createUser({
-        email,
+      await db.auth.admin.createUser({
+        email: loginEmail,
         password,
         email_confirm: true,
-        user_metadata: { name, phone, role: "delivery" },
+        user_metadata: {
+          name,
+          phone,
+          role: "delivery",
+        },
       });
 
     if (authError) throw authError;
 
     createdUserId = authData.user.id;
 
-    const { data, error } = await adminSupabase
+    const { data, error } = await db
       .from("delivery_partners")
       .insert({
         user_id: createdUserId,
@@ -115,52 +123,47 @@ export async function POST(req: NextRequest) {
         phone,
         active: true,
       })
-      .select()
+      .select("id, user_id, name, phone, active, created_at")
       .single();
 
-    if (error) {
-      await adminSupabase.auth.admin.deleteUser(createdUserId);
-      createdUserId = null;
-      throw error;
-    }
+    if (error) throw error;
 
-    return NextResponse.json({ partner: data }, { status: 201 });
-  } catch (error) {
-    if (createdUserId) {
-      await adminSupabase.auth.admin.deleteUser(createdUserId);
-    }
-
-    console.error("Delivery POST error:", error);
-
-    return responseError(
-      error instanceof Error ? error.message : "Delivery Boy नहीं बना",
-      500
+    return NextResponse.json(
+      { success: true, partner: data },
+      { status: 201 }
     );
+  } catch (error: any) {
+    if (createdUserId) {
+      await db.auth.admin.deleteUser(createdUserId);
+    }
+
+    return fail(error.message || "Delivery Boy create nahi hua", 500);
   }
 }
 
+// PATCH: Update Status / Password / Name
 export async function PATCH(req: NextRequest) {
   try {
     if (!(await authorize(req))) {
-      return responseError("Admin access denied", 401);
+      return fail("Admin access denied", 401);
     }
 
     const body = await req.json();
     const id = String(body.id || "");
 
-    if (!id) return responseError("Partner ID जरूरी है");
+    if (!id) return fail("Partner ID zaroori hai");
 
-    const { data: partner, error: findError } = await adminSupabase
+    const { data: partner, error: findError } = await db
       .from("delivery_partners")
-      .select("*")
+      .select("id, user_id, name, phone, active")
       .eq("id", id)
       .single();
 
     if (findError || !partner) {
-      return responseError("Delivery Boy नहीं मिला", 404);
+      return fail("Delivery Boy nahi mila", 404);
     }
 
-    const updates: Record<string, unknown> = {};
+    const updates: Record<string, any> = {};
 
     if (typeof body.name === "string" && body.name.trim()) {
       updates.name = body.name.trim();
@@ -171,7 +174,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (Object.keys(updates).length > 0) {
-      const { error } = await adminSupabase
+      const { error } = await db
         .from("delivery_partners")
         .update(updates)
         .eq("id", id);
@@ -181,10 +184,10 @@ export async function PATCH(req: NextRequest) {
 
     if (typeof body.password === "string" && body.password.length > 0) {
       if (body.password.length < 8) {
-        return responseError("Password कम से कम 8 अक्षर का रखें");
+        return fail("Password minimum 8 characters ka rakhein");
       }
 
-      const { error } = await adminSupabase.auth.admin.updateUserById(
+      const { error } = await db.auth.admin.updateUserById(
         partner.user_id,
         { password: body.password }
       );
@@ -192,13 +195,11 @@ export async function PATCH(req: NextRequest) {
       if (error) throw error;
     }
 
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Delivery PATCH error:", error);
-
-    return responseError(
-      error instanceof Error ? error.message : "Update नहीं हुआ",
-      500
-    );
+    return NextResponse.json({
+      success: true,
+      message: "Update successful",
+    });
+  } catch (error: any) {
+    return fail(error.message || "Update nahi hua", 500);
   }
 }
