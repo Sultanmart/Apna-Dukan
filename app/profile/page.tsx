@@ -137,8 +137,15 @@ export default function ProfilePage() {
         )}
 
         <a
+          href="/orders"
+          className="mt-4 block rounded-lg bg-green-50 p-3 text-center font-bold text-green-800"
+        >
+          My Orders / Order Tracking
+        </a>
+
+        <a
           href="/"
-          className="mt-4 block rounded-lg border p-3 text-center font-bold"
+          className="mt-3 block rounded-lg border p-3 text-center font-bold"
         >
           Back to Home
         </a>
