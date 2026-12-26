@@ -157,15 +157,21 @@ export default function CheckoutPage() {
         quantity: i.quantity, subtotal: i.subtotal,
       }));
       const mapsLink = latitude !== null && longitude !== null ? mapsUrl(latitude, longitude) : "";
-      const { data, error: insertError } = await supabase.from("orders").insert({
-        user_id: user.id, customer_id: user.id, customer_name: name.trim(), phone: phone.trim(),
-        address: address.trim(), city: city.trim(), pincode: pincode.trim(),
-        latitude, longitude, maps_link: mapsLink, items: billItems,
-        subtotal, delivery_charge: DELIVERY_CHARGE, total_amount: total, total,
-        payment_method: paymentMethod, payment_status: "pending",
-        status: "pending", order_status: "pending",
-      }).select("id").single();
-      if (insertError) throw insertError;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Login session समाप्त हो गई है। दोबारा Login करें।");
+      const orderResponse = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          customer_name: name.trim(), phone: phone.trim(), address: address.trim(),
+          city: city.trim(), pincode: pincode.trim(), latitude, longitude,
+          maps_link: mapsLink, items: billItems, payment_method: paymentMethod,
+        }),
+      });
+      const orderData = await orderResponse.json();
+      if (!orderResponse.ok) throw new Error(orderData.error || "Order दर्ज नहीं हो सका।");
+      const data = { id: orderData.order.id };
 
       const order = {
         id: data.id, bill: "AD-" + String(data.id).replace(/-/g, "").slice(0, 10).toUpperCase(),
