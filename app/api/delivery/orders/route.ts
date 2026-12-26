@@ -98,10 +98,12 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const orderId = body.orderId;
     const newStatus = body.status;
+    const newPaymentStatus = body.payment_status;
 
-    if (!orderId || !allowedStatuses.includes(newStatus)) {
+    if (!orderId || (!allowedStatuses.includes(newStatus) &&
+      !["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase()))) {
       return NextResponse.json(
-        { error: "Invalid order ID or status" },
+        { error: "Invalid order ID, order status or payment status" },
         { status: 400 }
       );
     }
@@ -121,12 +123,18 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const updates: Record<string, string> = {};
+    if (allowedStatuses.includes(newStatus)) {
+      updates.order_status = newStatus;
+      updates.status = newStatus;
+    }
+    if (["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase())) {
+      updates.payment_status = String(newPaymentStatus).toLowerCase();
+    }
+
     const { data: updatedOrder, error: updateError } = await supabaseAdmin
       .from("orders")
-      .update({
-        order_status: newStatus,
-        status: newStatus,
-      })
+      .update(updates)
       .eq("id", orderId)
       .eq("delivery_partner_id", partner.id)
       .select("*")
