@@ -1,0 +1,149 @@
+
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
+
+const allowedStatuses = [
+  "Accepted",
+  "Picked Up",
+  "Out for Delivery",
+  "Delivered",
+];
+
+async function getDeliveryPartner(req: NextRequest) {
+  const authHeader = req.headers.get("authorization");
+  const token = authHeader?.replace(/^Bearer\s+/i, "");
+
+  if (!token) {
+    return { error: "Login required", status: 401 };
+  }
+
+  const { data: authData, error: authError } =
+    await supabaseAdmin.auth.getUser(token);
+
+  if (authError || !authData.user) {
+    return { error: "Invalid login session", status: 401 };
+  }
+
+  const { data: partner, error: partnerError } = await supabaseAdmin
+    .from("delivery_partners")
+    .select("id, user_id, name, phone, active")
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+
+  if (partnerError || !partner) {
+    return { error: "Delivery account not found", status: 403 };
+  }
+
+  if (!partner.active) {
+    return { error: "Your delivery account is inactive", status: 403 };
+  }
+
+  return { partner, status: 200 };
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const result = await getDeliveryPartner(req);
+
+    if (!("partner" in result)) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
+    }
+
+    const { partner } = result;
+
+    const { data: orders, error } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("delivery_partner_id", partner.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ partner, orders: orders || [] });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "Server error" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const result = await getDeliveryPartner(req);
+
+    if (!("partner" in result)) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
+    }
+
+    const { partner } = result;
+    const body = await req.json();
+    const orderId = body.orderId;
+    const newStatus = body.status;
+
+    if (!orderId || !allowedStatuses.includes(newStatus)) {
+      return NextResponse.json(
+        { error: "Invalid order ID or status" },
+        { status: 400 }
+      );
+    }
+
+    // Confirm that this order is assigned to the logged-in delivery partner.
+    const { data: order, error: findError } = await supabaseAdmin
+      .from("orders")
+      .select("id, order_status")
+      .eq("id", orderId)
+      .eq("delivery_partner_id", partner.id)
+      .maybeSingle();
+
+    if (findError || !order) {
+      return NextResponse.json(
+        { error: "Order not found or not assigned to you" },
+        { status: 404 }
+      );
+    }
+
+    const { data: updatedOrder, error: updateError } = await supabaseAdmin
+      .from("orders")
+      .update({
+        order_status: newStatus,
+        status: newStatus,
+      })
+      .eq("id", orderId)
+      .eq("delivery_partner_id", partner.id)
+      .select("*")
+      .single();
+
+    if (updateError) {
+      return NextResponse.json(
+        { error: updateError.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      message: "Order status updated",
+      order: updatedOrder,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "Server error" },
+      { status: 500 }
+    );
+  }
+}
