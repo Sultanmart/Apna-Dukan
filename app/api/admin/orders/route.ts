@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const adminEmail = (process.env.ADMIN_EMAIL || "ashuraza456@gmail.com").toLowerCase();
+const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+async function isAdmin(req: NextRequest) {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return false;
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await auth.auth.getUser(token);
+  return !error && data.user?.email?.toLowerCase() === adminEmail;
+}
+export async function GET(req: NextRequest) {
+  if (!(await isAdmin(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
+  const { data, error } = await db.from("orders").select("*, delivery_partners(id,name,phone)").order("created_at", { ascending: false }).limit(300);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { data: partners, error: partnerError } = await db.from("delivery_partners").select("id,name,phone,active").eq("active", true).order("name");
+  if (partnerError) return NextResponse.json({ error: partnerError.message }, { status: 500 });
+  return NextResponse.json({ orders: data || [], partners: partners || [] });
+}
+export async function PATCH(req: NextRequest) {
+  if (!(await isAdmin(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const id = String(body.orderId || "");
+    if (!id) return NextResponse.json({ error: "Order ID required" }, { status: 400 });
+    const updates: Record<string, unknown> = {};
+    if (typeof body.order_status === "string") updates.order_status = body.order_status;
+    if (typeof body.payment_status === "string") {
+      if (!["pending", "paid", "failed"].includes(body.payment_status.toLowerCase())) return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
+      updates.payment_status = body.payment_status.toLowerCase();
+    }
+    if (body.delivery_partner_id === null || typeof body.delivery_partner_id === "string") updates.delivery_partner_id = body.delivery_partner_id;
+    if (!Object.keys(updates).length) return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
+    const { data, error } = await db.from("orders").update(updates).eq("id", id).select("*").single();
+    if (error) throw error;
+    return NextResponse.json({ order: data });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Update failed" }, { status: 500 });
+  }
+}
