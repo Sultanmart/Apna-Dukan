@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error: authError } = await auth.auth.getUser(token);
     if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
-    const { data: orders, error } = await db.from("orders").select("id,created_at,items,total,total_amount,payment_method,payment_status,status,order_status,delivery_partner_id,maps_link").eq("user_id", data.user.id).order("created_at", { ascending: false }).limit(100);
+    const { data: orders, error } = await db.from("orders").select("id,created_at,items,total,total_amount,payment_method,payment_status,status,order_status,delivery_partner_id,maps_link,customer_name,phone,address,city,pincode").eq("user_id", data.user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     return NextResponse.json({ orders: orders || [] });
   } catch (e) {
