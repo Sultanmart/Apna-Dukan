@@ -126,6 +126,7 @@ export default function AdminPage() {
   const paidSales = orders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
   const pendingPayments = orders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
+  const customers = Array.from(new Map(orders.map(order => [order.phone || order.customer_name, order])).values());
 
   async function adminLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -537,6 +538,13 @@ export default function AdminPage() {
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Pending Payments</p><p className="text-2xl font-black text-orange-600">{pendingPayments}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Delivered Orders</p><p className="text-2xl font-black">{deliveredOrders}</p></div>
+            </section>
+
+            <section className="mt-6 bg-white rounded-2xl shadow p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><h2 className="text-xl font-black">Customer Directory ({customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers</p></div>
+              </div>
+              {customers.length === 0 ? <p className="py-5 text-gray-500">Abhi customer records nahi hain.</p> : <div className="mt-4 space-y-3">{customers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p></div>)}</div>}
             </section>
 
             <section className="mt-6 bg-white rounded-2xl shadow p-5">
