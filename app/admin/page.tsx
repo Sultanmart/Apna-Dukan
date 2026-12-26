@@ -122,6 +122,11 @@ export default function AdminPage() {
     };
   }, []);
 
+  const totalSales = orders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const paidSales = orders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const pendingPayments = orders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
+  const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
+
   async function adminLogin(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -525,6 +530,14 @@ export default function AdminPage() {
 
             {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
+
+            <section className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Sales (loaded orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Pending Payments</p><p className="text-2xl font-black text-orange-600">{pendingPayments}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Delivered Orders</p><p className="text-2xl font-black">{deliveredOrders}</p></div>
+            </section>
 
             <section className="mt-6 bg-white rounded-2xl shadow p-5">
               <h2 className="text-xl font-black mb-4">+ Add Delivery Boy</h2>
