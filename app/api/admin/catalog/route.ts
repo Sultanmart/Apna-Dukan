@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       trending: b.trending === true,
       sort: Number(b.sort || 999),
       link: String(b.link || ""),
-    }
+    };
     const { data, error } = await db.from("catalog_items").insert({ type, data: payload, active: payload.active, sort: payload.sort }).select("*").single();
     if (error) throw error;
     return NextResponse.json({ item: data }, { status: 201 });
