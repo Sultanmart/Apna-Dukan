@@ -519,6 +519,7 @@ export default function AdminPage() {
                   Apna Dukan Admin Dashboard
                 </h1>
                 <p className="text-gray-500">{ADMIN_EMAIL}</p>
+                <a href="/admin/catalog" className="mt-2 inline-block rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white">Manage Products, Trending & Banners →</a>
               </div>
 
               <button
