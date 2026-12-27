@@ -1,4 +1,12 @@
 
+import { createClient } from "@supabase/supabase-js";
+
+function createCatalogReader() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 function parseCSV(csv: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -104,10 +112,31 @@ export async function GET() {
       .filter((item) => item.type?.toLowerCase() === "banner" && active(item))
       .sort(sort);
 
+    // Admin-managed records are stored in Supabase and appended to the Sheet catalog.
+    const { data: managed, error: managedError } = await createCatalogReader()
+      .from("catalog_items")
+      .select("id,type,data,active,sort")
+      .eq("active", true)
+      .order("sort", { ascending: true });
+
+    if (managedError) throw managedError;
+
+    const managedRecords = (managed || []).map((row: any) => ({
+      ...row.data,
+      id: row.id,
+      type: row.type,
+      active: row.active ? "true" : "false",
+      sort: String(row.sort ?? 999),
+    }));
+
+    const allProducts = [...products, ...managedRecords.filter((x: any) => x.type === "product")];
+    const allCategories = [...categories, ...managedRecords.filter((x: any) => x.type === "category")];
+    const allBanners = [...banners, ...managedRecords.filter((x: any) => x.type === "banner")];
+
     return Response.json({
-      products,
-      categories,
-      banners,
+      products: allProducts,
+      categories: allCategories,
+      banners: allBanners,
     });
   } catch (error) {
     console.error("Catalog error:", error);
