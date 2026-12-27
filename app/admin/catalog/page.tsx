@@ -1,53 +1,97 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-type Item = { id:string; type:"product"|"category"|"banner"; data:Record<string,any>; active:boolean; sort:number };
-const empty = { type:"product", name:"", category:"", price:"", mrp:"", discount:"", image:"", description:"", stock:"", active:true, trending:false, sort:"999", link:"" };
+type Kind = "product" | "category" | "banner";
+type Item = { id:string; type:Kind; data:Record<string,any>; active:boolean; sort:number; created_at?:string };
+const empty = { type:"product" as Kind, name:"", category:"", price:"", mrp:"", discount:"", image:"", description:"", stock:"0", unit:"piece", active:true, trending:false, sort:"999", link:"", sku:"", barcode:"", low_stock_limit:"5" };
+const units = ["piece","kg","gram","litre","ml","packet","dozen","box","bottle","pair","roll","custom"];
+const nav = [
+ {key:"overview",label:"Overview",icon:"▦"},
+ {key:"products",label:"All Products",icon:"▣"},
+ {key:"trending",label:"Trending Products",icon:"🔥"},
+ {key:"out",label:"Out of Stock",icon:"⚠"},
+ {key:"low",label:"Low Stock",icon:"◷"},
+ {key:"categories",label:"Categories",icon:"▤"},
+ {key:"banners",label:"Banners & Slider",icon:"▧"},
+ {key:"orders",label:"Order Management",icon:"🛒"},
+ {key:"delivery",label:"Delivery Management",icon:"🚚"},
+ {key:"customers",label:"Customers",icon:"♙"},
+ {key:"reports",label:"Sales Reports",icon:"▥"},
+ {key:"offers",label:"Offers & Coupons",icon:"％"},
+ {key:"settings",label:"Settings",icon:"⚙"}
+];
 
 export default function CatalogAdminPage() {
-  const [token,setToken]=useState("");
-  const [items,setItems]=useState<Item[]>([]);
-  const [form,setForm]=useState<any>(empty);
-  const [editing,setEditing]=useState<string|null>(null);
-  const [filter,setFilter]=useState("all");
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  const [message,setMessage]=useState("");
+ const [token,setToken]=useState("");
+ const [items,setItems]=useState<Item[]>([]);
+ const [form,setForm]=useState<any>(empty);
+ const [editing,setEditing]=useState<string|null>(null);
+ const [view,setView]=useState("overview");
+ const [query,setQuery]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [message,setMessage]=useState("");
+ const [sidebar,setSidebar]=useState(true);
 
-  async function request(method:string, body?:any, id?:string) {
-    const response=await fetch("/api/admin/catalog"+(id?"?id="+encodeURIComponent(id):""),{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},...(body?{body:JSON.stringify(body)}:{})});
-    const result=await response.json();
-    if(!response.ok) throw new Error(result.error||"Request failed");
-    return result;
-  }
-  async function load(t=token) { const r=await fetch("/api/admin/catalog",{headers:{Authorization:"Bearer "+t},cache:"no-store"}); const j=await r.json(); if(!r.ok) throw new Error(j.error); setItems(j.items||[]); }
-  useEffect(()=>{(async()=>{const {data}=await supabase.auth.getSession(); if(!data.session){location.href="/admin";return;} if(data.session.user.email?.toLowerCase()!=="ashuraza456@gmail.com"){setError("Admin access only");return;} setToken(data.session.access_token); try{await load(data.session.access_token);}catch(e:any){setError(e.message);}})();},[]);
-  function edit(item:Item){setEditing(item.id);setForm({...empty,...item.data,type:item.type});window.scrollTo({top:0,behavior:"smooth"});}
-  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError("");setMessage("");try{const data={...form,price:Number(form.price||0),mrp:Number(form.mrp||0),discount:Number(form.discount||0),stock:Number(form.stock||0),sort:Number(form.sort||999)};if(editing)await request("PATCH",{id:editing,data});else await request("POST",data);setForm(empty);setEditing(null);await load();setMessage("Catalog item save ho gaya.");}catch(e:any){setError(e.message);}finally{setBusy(false);}}
-  async function remove(id:string){if(!confirm("Is item ko permanently delete karein?"))return;try{await request("DELETE",undefined,id);await load();setMessage("Item delete ho gaya.");}catch(e:any){setError(e.message);}}
-  async function toggle(item:Item,key:"active"|"trending"){try{const data={...item.data,[key]:!item.data[key]};await request("PATCH",{id:item.id,data});await load();}catch(e:any){setError(e.message);}}
-  const shown=items.filter(x=>filter==="all"||x.type===filter);
-  return <main className="min-h-screen bg-gray-50 p-4 md:p-8"><div className="mx-auto max-w-6xl">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-3xl font-black text-green-800">Apna Dukan · Catalog Manager</h1><p className="text-gray-600">Products, Trending, Categories aur Banner Slider</p></div><a href="/admin" className="rounded-xl border bg-white px-4 py-3 font-bold">← Admin Dashboard</a></header>
+ async function request(method:string,body?:any,id?:string) {
+  const response=await fetch("/api/admin/catalog"+(id?"?id="+encodeURIComponent(id):""),{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},...(body?{body:JSON.stringify(body)}:{})});
+  const result=await response.json(); if(!response.ok) throw new Error(result.error||"Request failed"); return result;
+ }
+ async function load(t=token) {
+  const r=await fetch("/api/admin/catalog",{headers:{Authorization:"Bearer "+t},cache:"no-store"});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||"Catalog load failed"); setItems(j.items||[]);
+ }
+ useEffect(()=>{(async()=>{const {data}=await supabase.auth.getSession();if(!data.session){location.href="/admin";return;}if(data.session.user.email?.toLowerCase()!=="ashuraza456@gmail.com"){setError("Admin access only");return;}setToken(data.session.access_token);try{await load(data.session.access_token);}catch(e:any){setError(e.message);}})();},[]);
+ function edit(item:Item){setEditing(item.id);setForm({...empty,...item.data,type:item.type,stock:String(item.data.stock??0),price:String(item.data.price??""),mrp:String(item.data.mrp??""),sort:String(item.sort??999)});setView("products");window.scrollTo({top:0,behavior:"smooth"});}
+ async function save(e:FormEvent){e.preventDefault();setBusy(true);setError("");setMessage("");try{const data={...form,price:Number(form.price||0),mrp:Number(form.mrp||0),discount:Number(form.discount||0),stock:Number(form.stock||0),sort:Number(form.sort||999),low_stock_limit:Number(form.low_stock_limit||5),active:Boolean(form.active),trending:Boolean(form.trending)};if(editing)await request("PATCH",{id:editing,data});else await request("POST",data);setForm(empty);setEditing(null);await load();setMessage("Changes save ho gaye.");}catch(e:any){setError(e.message);}finally{setBusy(false);}}
+ async function remove(id:string){if(!confirm("Permanently delete karein?"))return;try{await request("DELETE",undefined,id);await load();setMessage("Item delete ho gaya.");}catch(e:any){setError(e.message);}}
+ async function patch(item:Item,changes:Record<string,any>){try{const data={...item.data,...changes};await request("PATCH",{id:item.id,data});await load();setMessage("Product update ho gaya.");}catch(e:any){setError(e.message);}}
+ const products=items.filter(x=>x.type==="product");
+ const counts={products:products.length,trending:products.filter(x=>x.data.trending).length,out:products.filter(x=>Number(x.data.stock||0)<=0).length,low:products.filter(x=>Number(x.data.stock||0)>0&&Number(x.data.stock||0)<=Number(x.data.low_stock_limit??5)).length};
+ const shown=useMemo(()=>items.filter(x=>{
+  const match=x.data.name?.toLowerCase().includes(query.toLowerCase())||x.data.category?.toLowerCase().includes(query.toLowerCase())||x.data.sku?.toLowerCase().includes(query.toLowerCase());
+  if(!match)return false;
+  if(view==="products")return x.type==="product";
+  if(view==="trending")return x.type==="product"&&x.data.trending===true;
+  if(view==="out")return x.type==="product"&&Number(x.data.stock||0)<=0;
+  if(view==="low")return x.type==="product"&&Number(x.data.stock||0)>0&&Number(x.data.stock||0)<=Number(x.data.low_stock_limit??5);
+  if(view==="categories")return x.type==="category";
+  if(view==="banners")return x.type==="banner";
+  return false;
+ }),[items,view,query]);
+ const money=(n:any)=>"₹"+Number(n||0).toLocaleString("en-IN");
+ return <main className="min-h-screen bg-slate-100 text-slate-900">
+  <div className="flex min-h-screen">
+   <aside className={(sidebar?"w-64":"w-16")+" shrink-0 bg-slate-950 text-white transition-all duration-200"}>
+    <div className="sticky top-0 flex h-screen flex-col">
+     <div className="flex items-center justify-between border-b border-white/10 p-4"><div className="font-black text-lg">{sidebar?"🛍 Apna Dukan":"🛍"}</div><button onClick={()=>setSidebar(!sidebar)} className="rounded-lg bg-white/10 px-2 py-1">{sidebar?"‹":"›"}</button></div>
+     <nav className="flex-1 space-y-1 overflow-y-auto p-2">{nav.map(n=><button key={n.key} onClick={()=>{if(["orders","delivery"].includes(n.key)){location.href="/admin#"+n.key;return;}setView(n.key);setEditing(null);setForm(empty);}} title={n.label} className={"flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold "+(view===n.key?"bg-green-600 text-white":"text-slate-300 hover:bg-white/10")}><span className="w-5 text-center">{n.icon}</span>{sidebar&&<span>{n.label}</span>}</button>)}</nav>
+     <button onClick={async()=>{await supabase.auth.signOut();location.href="/admin";}} className="m-2 rounded-xl bg-red-600/20 px-3 py-3 text-left text-sm font-bold text-red-200">⇥ {sidebar?"Logout":""}</button>
+    </div>
+   </aside>
+   <section className="min-w-0 flex-1 p-4 md:p-8">
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Admin Control Center</p><h1 className="text-2xl font-black md:text-3xl">{nav.find(n=>n.key===view)?.label||"Dashboard"}</h1><p className="text-sm text-slate-500">Products, stock, trending, categories aur homepage slides manage karein.</p></div><button onClick={()=>load()} className="rounded-xl border bg-white px-4 py-2 font-bold">↻ Refresh</button></header>
     {error&&<p className="mt-4 rounded-xl bg-red-100 p-3 text-red-700">{error}</p>}{message&&<p className="mt-4 rounded-xl bg-green-100 p-3 text-green-800">{message}</p>}
-    <section className="mt-6 rounded-2xl bg-white p-5 shadow"><h2 className="text-xl font-black">{editing?"Edit Catalog Item":"Add New Catalog Item"}</h2>
-      <form onSubmit={save} className="mt-4 grid gap-3 md:grid-cols-2">
-        <select className="rounded-xl border p-3" value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="product">Product</option><option value="category">Category</option><option value="banner">Banner Slide</option></select>
-        <input className="rounded-xl border p-3" placeholder="Name / Title" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/>
-        {form.type==="product"&&<><input className="rounded-xl border p-3" placeholder="Category" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Selling Price" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="MRP" value={form.mrp} onChange={e=>setForm({...form,mrp:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Discount %" value={form.discount} onChange={e=>setForm({...form,discount:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Stock" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/></>}
-        <input className="rounded-xl border p-3 md:col-span-2" placeholder="Image URL (https://...)" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/>
-        <textarea className="rounded-xl border p-3 md:col-span-2" placeholder="Description" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
-        {form.type==="banner"&&<input className="rounded-xl border p-3 md:col-span-2" placeholder="Banner click link (e.g. /)" value={form.link} onChange={e=>setForm({...form,link:e.target.value})}/>}
-        <input className="rounded-xl border p-3" type="number" placeholder="Display order (lower first)" value={form.sort} onChange={e=>setForm({...form,sort:e.target.value})}/>
-        <label className="flex items-center gap-2 rounded-xl border p-3"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Active / Website par show karein</label>
-        {form.type==="product"&&<label className="flex items-center gap-2 rounded-xl border p-3"><input type="checkbox" checked={form.trending} onChange={e=>setForm({...form,trending:e.target.checked})}/> Trending Product</label>}
-        <div className="flex gap-2 md:col-span-2"><button disabled={busy} className="rounded-xl bg-green-700 px-6 py-3 font-bold text-white">{busy?"Saving...":editing?"Update Item":"Add Item"}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty);}} className="rounded-xl border px-5 py-3 font-bold">Cancel</button>}</div>
-      </form>
-    </section>
-    <section className="mt-6 rounded-2xl bg-white p-5 shadow"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-black">Catalog Items ({shown.length})</h2><select className="rounded-lg border p-2" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All</option><option value="product">Products</option><option value="category">Categories</option><option value="banner">Banners</option></select></div>
-      <div className="mt-4 space-y-3">{shown.map(item=><article key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">{item.data.image&&<img src={item.data.image} alt="" className="h-16 w-16 rounded-lg object-cover"/>}<div className="min-w-0 flex-1"><b>{item.data.name}</b><p className="text-sm text-gray-500">{item.type} · {item.type==="product"?"₹"+item.data.price+" · Stock "+item.data.stock:"Sort "+item.sort}</p><p className="text-xs text-gray-500">{item.active?"Active":"Hidden"}{item.data.trending?" · Trending":""}</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>edit(item)} className="rounded-lg border px-3 py-2 text-sm font-bold">Edit</button><button onClick={()=>toggle(item,"active")} className="rounded-lg border px-3 py-2 text-sm font-bold">{item.data.active===false?"Enable":"Disable"}</button>{item.type==="product"&&<button onClick={()=>toggle(item,"trending")} className="rounded-lg bg-orange-100 px-3 py-2 text-sm font-bold text-orange-800">{item.data.trending?"Untrend":"Make Trending"}</button>}<button onClick={()=>remove(item.id)} className="rounded-lg bg-red-100 px-3 py-2 text-sm font-bold text-red-700">Delete</button></div></article>)}</div>
-    </section>
-  </div></main>;
+    {view==="overview"&&<><div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">{[{t:"Total Products",v:counts.products,c:"products"},{t:"Trending",v:counts.trending,c:"trending"},{t:"Out of Stock",v:counts.out,c:"out"},{t:"Low Stock",v:counts.low,c:"low"}].map(k=><button key={k.c} onClick={()=>setView(k.c)} className="rounded-2xl bg-white p-5 text-left shadow-sm hover:shadow"><p className="text-sm text-slate-500">{k.t}</p><p className="mt-2 text-3xl font-black">{k.v}</p><p className="mt-2 text-xs font-bold text-green-700">Manage →</p></button>)}</div><div className="mt-6 grid gap-4 md:grid-cols-2"><button onClick={()=>{setView("products");setEditing(null);setForm(empty);}} className="rounded-2xl bg-green-700 p-6 text-left font-black text-white"><span className="text-2xl">＋</span><p className="mt-2 text-xl">Add / Manage Products</p><p className="mt-1 text-sm font-normal text-green-100">Price, unit, stock, trending, status aur details</p></button><button onClick={()=>setView("banners")} className="rounded-2xl bg-slate-900 p-6 text-left font-black text-white"><span className="text-2xl">▧</span><p className="mt-2 text-xl">Homepage Banners & Slider</p><p className="mt-1 text-sm font-normal text-slate-300">Slides add, edit, activate aur order set karein</p></button></div></>}
+    {["products","categories","banners"].includes(view)&&<section className="mt-6 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-xl font-black">{editing?"Edit Item":"Add New "+(view==="products"?"Product":view==="categories"?"Category":"Banner Slide")}</h2><form onSubmit={save} className="mt-4 grid gap-3 md:grid-cols-2">
+      {view==="products"?<input type="hidden" value="product"/>:<select className="rounded-xl border p-3" value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value={view==="categories"?"category":"banner"}>{view==="categories"?"Category":"Banner Slide"}</option></select>}
+      <input className="rounded-xl border p-3" placeholder={view==="banners"?"Slide Heading":view==="categories"?"Category Name":"Product Name"} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/>
+      {view==="products"&&<><input className="rounded-xl border p-3" placeholder="Category Name" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/><input className="rounded-xl border p-3" placeholder="SKU / Item Code" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="Selling Price (₹)" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="MRP (₹)" value={form.mrp} onChange={e=>setForm({...form,mrp:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Stock Quantity" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/><select className="rounded-xl border p-3" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}>{units.map(u=><option key={u} value={u}>{u}</option>)}</select><input className="rounded-xl border p-3" type="number" min="0" placeholder="Low Stock Alert Limit" value={form.low_stock_limit} onChange={e=>setForm({...form,low_stock_limit:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" max="100" placeholder="Discount %" value={form.discount} onChange={e=>setForm({...form,discount:e.target.value})}/><input className="rounded-xl border p-3" placeholder="Barcode (optional)" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})}/></>}
+      <input className="rounded-xl border p-3 md:col-span-2" placeholder="Image URL (https://...)" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/>
+      <textarea className="rounded-xl border p-3 md:col-span-2" placeholder="Description / Details" rows={3} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
+      {view==="banners"&&<input className="rounded-xl border p-3 md:col-span-2" placeholder="Slide click link (e.g. /)" value={form.link} onChange={e=>setForm({...form,link:e.target.value})}/>}
+      <input className="rounded-xl border p-3" type="number" placeholder="Display Order (small number appears first)" value={form.sort} onChange={e=>setForm({...form,sort:e.target.value})}/>
+      <label className="flex items-center gap-2 rounded-xl border p-3"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Website par show karein</label>
+      {view==="products"&&<label className="flex items-center gap-2 rounded-xl border p-3"><input type="checkbox" checked={form.trending} onChange={e=>setForm({...form,trending:e.target.checked})}/> Trending section mein show karein</label>}
+      <div className="flex gap-2 md:col-span-2"><button disabled={busy} className="rounded-xl bg-green-700 px-6 py-3 font-bold text-white">{busy?"Saving...":editing?"Update":"Save "+(view==="products"?"Product":view==="categories"?"Category":"Banner")}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty);}} className="rounded-xl border px-5 py-3 font-bold">Cancel</button>}</div>
+    </form></section>}
+    {["products","categories","banners","trending","out","low"].includes(view)&&<section className="mt-6 rounded-2xl bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-black">{view==="out"?"Out of Stock":view==="low"?"Low Stock":view==="trending"?"Trending Products":"Saved Items"} ({shown.length})</h2><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name, category, SKU..." className="rounded-xl border p-2"/></div><div className="mt-4 space-y-3">{shown.map(item=><article key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">{item.data.image&&<img src={item.data.image} alt="" className="h-16 w-16 rounded-lg object-cover"/>}<div className="min-w-0 flex-1"><b>{item.data.name}</b><p className="text-sm text-slate-500">{item.type} · {item.type==="product"?money(item.data.price)+" / "+(item.data.unit||"piece")+" · Stock "+item.data.stock+" "+(item.data.unit||"piece"):"Sort "+item.sort}</p><p className="text-xs text-slate-500">{Number(item.data.stock||0)<=0&&item.type==="product"?"OUT OF STOCK · ":Number(item.data.stock||0)<=Number(item.data.low_stock_limit??5)&&item.type==="product"?"LOW STOCK · ":""}{item.active?"Active":"Hidden"}{item.data.trending?" · 🔥 Trending":""}</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>edit(item)} className="rounded-lg border px-3 py-2 text-sm font-bold">Edit</button>{item.type==="product"&&<button onClick={()=>patch(item,{trending:!item.data.trending})} className="rounded-lg bg-orange-100 px-3 py-2 text-sm font-bold text-orange-800">{item.data.trending?"Remove Trending":"Make Trending"}</button>}<button onClick={()=>patch(item,{active:!item.active})} className="rounded-lg border px-3 py-2 text-sm font-bold">{item.active?"Hide":"Show"}</button><button onClick={()=>remove(item.id)} className="rounded-lg bg-red-100 px-3 py-2 text-sm font-bold text-red-700">Delete</button></div></article>)}{shown.length===0&&<p className="py-10 text-center text-slate-500">Is section mein abhi koi item nahi hai.</p>}</div></section>}
+    {!["overview","products","categories","banners","trending","out","low","orders","delivery","customers","reports","offers","settings"].includes(view)&&<p className="mt-6 rounded-xl bg-white p-6">Coming soon</p>}
+    {["customers","reports","offers","settings"].includes(view)&&<div className="mt-6 rounded-2xl bg-white p-6"><p className="font-bold">{view==="customers"?"Customer records aur repeat order insights":view==="reports"?"Sales aur inventory reports":view==="offers"?"Coupon aur promotional offers":"Store settings"} ka dedicated module next phase mein connect hoga. Abhi existing order aur delivery controls Dashboard se open honge.</p><a href="/admin" className="mt-3 inline-block font-bold text-green-700">Open main Admin Dashboard →</a></div>}
+    {["orders","delivery"].includes(view)&&<div className="mt-6 rounded-2xl bg-white p-6"><p className="font-bold">Existing {view==="orders"?"Order Management":"Delivery Management"} screen khol rahe hain...</p><a href={"/admin#"+view} className="mt-3 inline-block font-bold text-green-700">Open section →</a></div>}
+   </section>
+  </div>
+ </main>;
 }
