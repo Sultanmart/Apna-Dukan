@@ -43,14 +43,34 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100)
       return NextResponse.json({ error: "Cart खाली है या गलत है।" }, { status: 400 });
 
+    // Load both the legacy Google Sheet catalog and admin-managed Supabase catalog.
+    const products = new Map<string, Record<string, any>>();
     const sheetUrl = process.env.GOOGLE_SHEET_CSV_URL;
-    if (!sheetUrl) throw new Error("Catalog configuration missing");
-    const sheetResponse = await fetch(sheetUrl, { cache: "no-store" });
-    if (!sheetResponse.ok) throw new Error("Product catalog उपलब्ध नहीं है।");
-    const rows = parseCSV(await sheetResponse.text());
-    const headers = (rows[0] || []).map(x => x.toLowerCase());
-    const catalog = rows.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
-    const products = new Map(catalog.filter(p => p.type?.toLowerCase() === "product").map(p => [String(p.id), p]));
+    if (sheetUrl) {
+      const sheetResponse = await fetch(sheetUrl, { cache: "no-store" });
+      if (!sheetResponse.ok) throw new Error("Product catalog उपलब्ध नहीं है।");
+      const rows = parseCSV(await sheetResponse.text());
+      const headers = (rows[0] || []).map(x => x.toLowerCase());
+      const catalog = rows.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
+      for (const p of catalog.filter(p => p.type?.toLowerCase() === "product")) {
+        products.set(String(p.id), p);
+      }
+    }
+    const { data: managed, error: managedError } = await db
+      .from("catalog_items")
+      .select("id,type,data,active")
+      .eq("type", "product")
+      .eq("active", true);
+    if (managedError) throw managedError;
+    for (const row of managed || []) {
+      products.set(String(row.id), {
+        ...(row.data || {}),
+        id: String(row.id),
+        type: "product",
+        active: row.active ? "true" : "false",
+      });
+    }
+    if (products.size === 0) throw new Error("Product catalog खाली है।");
     const safeItems = [];
     let subtotal = 0;
     for (const item of body.items) {
