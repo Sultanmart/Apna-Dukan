@@ -319,7 +319,7 @@ export default function Home() {
           stock > 0 ? "text-green-700" : "text-red-600"
         }`}>
           {stock > 0
-            ? `Stock: ${stock} उपलब्ध`
+            ? `Stock: ${stock} ${product.unit || "piece"} available`
             : "Out of Stock"}
         </p>
 
