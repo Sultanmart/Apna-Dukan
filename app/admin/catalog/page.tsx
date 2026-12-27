@@ -16,11 +16,7 @@ const nav = [
  {key:"categories",label:"Categories",icon:"▤"},
  {key:"banners",label:"Banners & Slider",icon:"▧"},
  {key:"orders",label:"Order Management",icon:"🛒"},
- {key:"delivery",label:"Delivery Management",icon:"🚚"},
- {key:"customers",label:"Customers",icon:"♙"},
- {key:"reports",label:"Sales Reports",icon:"▥"},
- {key:"offers",label:"Offers & Coupons",icon:"％"},
- {key:"settings",label:"Settings",icon:"⚙"}
+ {key:"delivery",label:"Delivery Management",icon:"🚚"}
 ];
 
 export default function CatalogAdminPage() {
