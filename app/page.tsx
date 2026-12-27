@@ -15,6 +15,7 @@ type Product = {
   image: string;
   description: string;
   stock: string;
+  unit?: string;
   active: string;
   trending: string;
   sort: string;
