@@ -29,7 +29,26 @@ export async function POST(req: NextRequest) {
     const name = String(b.name || "").trim();
     if (!["product", "category", "banner"].includes(type)) return NextResponse.json({ error: "Invalid item type" }, { status: 400 });
     if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
-    const payload = { type, name, category: String(b.category || ""), price: Number(b.price || 0), mrp: Number(b.mrp || 0), discount: Number(b.discount || 0), image: String(b.image || ""), description: String(b.description || ""), stock: Number(b.stock || 0), active: b.active !== false, trending: b.trending === true, sort: Number(b.sort || 999), link: String(b.link || "") };
+    const payload = {
+      ...b,
+      type,
+      name,
+      category: String(b.category || ""),
+      price: Number(b.price || 0),
+      mrp: Number(b.mrp || 0),
+      discount: Number(b.discount || 0),
+      image: String(b.image || ""),
+      description: String(b.description || ""),
+      stock: Number(b.stock || 0),
+      unit: String(b.unit || "piece"),
+      sku: String(b.sku || ""),
+      barcode: String(b.barcode || ""),
+      low_stock_limit: Number(b.low_stock_limit ?? 5),
+      active: b.active !== false,
+      trending: b.trending === true,
+      sort: Number(b.sort || 999),
+      link: String(b.link || ""),
+    }
     const { data, error } = await db.from("catalog_items").insert({ type, data: payload, active: payload.active, sort: payload.sort }).select("*").single();
     if (error) throw error;
     return NextResponse.json({ item: data }, { status: 201 });
