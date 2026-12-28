@@ -351,7 +351,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 p-4 md:p-8">
+    <main className="min-h-screen bg-slate-100 p-3 pb-24 md:p-8">
       <div className="max-w-5xl mx-auto">
 
         {!token && (
@@ -530,10 +530,12 @@ export default function AdminPage() {
               </button>
             </header>
 
+<nav className="sticky top-0 z-30 mt-4 flex gap-2 overflow-x-auto rounded-xl border bg-white/95 p-2 shadow-sm backdrop-blur md:static md:flex-wrap">{[{id:"overview",label:"Overview"},{id:"customers",label:"Customers"},{id:"delivery",label:"Delivery"},{id:"orders",label:"Orders"}].map(item=><a key={item.id} href={"#"+item.id} className="shrink-0 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-green-100 hover:text-green-800">{item.label}</a>)}</nav>
+
             {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
 
-            <section className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <section id="overview" className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (Latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Sales (Loaded Orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
