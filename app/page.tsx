@@ -3,6 +3,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import BottomNav from "./components/BottomNav";
+import InstallApp from "./components/InstallApp";
 
 type Product = {
   type: string;
@@ -358,7 +360,7 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 text-gray-900">
+    <main className="min-h-screen bg-gray-50 pb-24 text-gray-900 md:pb-0">
 
       {/* HEADER */}
       <header className="sticky top-0 z-30 border-b bg-white shadow-sm">
@@ -419,6 +421,7 @@ export default function Home() {
         </div>
       </header>
 
+      <InstallApp />
       <div className="mx-auto max-w-7xl px-3 sm:px-5">
 
         {/* LOCATION AND SEARCH */}
@@ -506,7 +509,7 @@ export default function Home() {
         </section>
 
         {/* CATEGORIES */}
-        <section className="pt-8">
+        <section id="categories" className="pt-8 scroll-mt-24">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-black">
               श्रेणियां
@@ -663,6 +666,8 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <BottomNav />
 
       {/* FOOTER */}
       <footer className="mt-8 bg-gray-950 px-4 py-9 text-center text-white">
