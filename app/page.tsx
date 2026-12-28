@@ -66,6 +66,8 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [language, setLanguage] = useState("hi");
+  const [sortOrder, setSortOrder] = useState("recommended");
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   const [user, setUser] = useState<any>(null);
   const [userName, setUserName] = useState("Customer");
@@ -248,22 +250,22 @@ export default function Home() {
 
   // Search and Category Filter
   const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
+    const result = products.filter((product) => {
       const matchesSearch =
-        product.name.toLowerCase().includes(
-          search.toLowerCase()
-        ) ||
-        product.category.toLowerCase().includes(
-          search.toLowerCase()
-        );
-
-      const matchesCategory =
-        !selectedCategory ||
-        product.category === selectedCategory;
-
-      return matchesSearch && matchesCategory;
+        product.name.toLowerCase().includes(search.toLowerCase()) ||
+        product.category.toLowerCase().includes(search.toLowerCase());
+      const matchesCategory = !selectedCategory || product.category === selectedCategory;
+      const matchesStock = !availableOnly || Number(product.stock || 0) > 0;
+      return matchesSearch && matchesCategory && matchesStock;
     });
-  }, [products, search, selectedCategory]);
+    return [...result].sort((a, b) => {
+      if (sortOrder === "price-low") return Number(a.price || 0) - Number(b.price || 0);
+      if (sortOrder === "price-high") return Number(b.price || 0) - Number(a.price || 0);
+      if (sortOrder === "name") return a.name.localeCompare(b.name, "en");
+      if (sortOrder === "discount") return Number(b.discount || 0) - Number(a.discount || 0);
+      return Number(a.sort || 999) - Number(b.sort || 999);
+    });
+  }, [products, search, selectedCategory, availableOnly, sortOrder]);
 
   const trendingProducts = products.filter(
     (product) => isTrue(product.trending)
@@ -427,7 +429,7 @@ export default function Home() {
         {/* LOCATION AND SEARCH */}
         <section className="pt-5">
           <a href="/profile" className="text-sm font-semibold text-gray-600">
-            📍 आपकी डिलीवरी लोकेशन
+            📍 Delivery location
           </a>
 
           <input
@@ -466,14 +468,14 @@ export default function Home() {
 
                 <p className="mt-2 max-w-lg text-sm">
                   {banners[bannerIndex]?.description ||
-                    "रोजमर्रा का सामान, आपके घर तक।"}
+                    "Daily essentials, delivered to your door."}
                 </p>
 
                 <a
                   href={banners[bannerIndex]?.link || "#products"}
                   className="mt-5 inline-block rounded-lg bg-yellow-400 px-5 py-3 font-bold text-green-950"
                 >
-                  खरीदारी शुरू करें →
+                  Start Shopping →
                 </a>
               </div>
 
@@ -499,7 +501,7 @@ export default function Home() {
                 WELCOME TO APNA DUKAN
               </p>
               <h2 className="mt-3 text-3xl font-black">
-                अब खरीदारी होगी आसान!
+                Shopping made easy!
               </h2>
               <p className="mt-2">
                 रोजमर्रा का सामान, आपके घर तक।
@@ -512,14 +514,14 @@ export default function Home() {
         <section id="categories" className="pt-8 scroll-mt-24">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-black">
-              श्रेणियां
+              Categories
             </h2>
 
             <button
               onClick={() => setSelectedCategory("")}
               className="text-sm font-bold text-green-700"
             >
-              सभी देखें
+              View all
             </button>
           </div>
 
@@ -587,19 +589,30 @@ export default function Home() {
         <section id="products" className="py-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl font-black">
-              {selectedCategory || "सभी सामान"}
+              {selectedCategory || "All Products"}
             </h2>
 
-            <span className="text-xs font-semibold text-green-700">
-              {filteredProducts.length} Products
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold">
+                <input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)} />
+                In stock only
+              </label>
+              <select value={sortOrder} onChange={e=>setSortOrder(e.target.value)} aria-label="Sort products" className="max-w-40 rounded-lg border bg-white px-3 py-2 text-xs font-semibold">
+                <option value="recommended">Recommended</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+                <option value="discount">Biggest Discount</option>
+                <option value="name">Name A-Z</option>
+              </select>
+              <span className="text-xs font-semibold text-green-700">{filteredProducts.length} Products</span>
+            </div>
           </div>
 
           {loading ? (
             <div className="py-16 text-center">
               <div className="text-4xl">🛍️</div>
               <p className="mt-3 font-semibold">
-                सामान लोड हो रहा है...
+                Loading products...
               </p>
             </div>
           ) : error ? (
@@ -625,7 +638,7 @@ export default function Home() {
             <div className="py-12 text-center text-gray-500">
               <p className="text-4xl">🔍</p>
               <p className="mt-3 font-bold">
-                कोई सामान नहीं मिला।
+                No products found.
               </p>
               <button
                 onClick={() => {
