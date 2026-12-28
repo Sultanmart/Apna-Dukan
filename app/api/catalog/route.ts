@@ -42,84 +42,51 @@ function parseCSV(csv: string): string[][] {
 }
 
 export async function GET() {
+  // Google Sheet is an optional bulk-import source. Supabase catalog_items
+  // is the admin-managed source and must continue working if the Sheet is down.
+  let records: Record<string, string>[] = [];
+  let sheetWarning = "";
+
   try {
     const sheetUrl = process.env.GOOGLE_SHEET_CSV_URL;
-
-    if (!sheetUrl) {
-      return Response.json(
-        { error: "GOOGLE_SHEET_CSV_URL is missing in Vercel." },
-        { status: 500 }
-      );
+    if (sheetUrl) {
+      const response = await fetch(sheetUrl, { next: { revalidate: 60 } });
+      if (!response.ok) throw new Error("Google Sheet response not OK");
+      const csv = await response.text();
+      if (csv.includes("<html") || csv.includes("<!DOCTYPE")) {
+        throw new Error("Google Sheet CSV format mein publish nahi hai.");
+      }
+      const rows = parseCSV(csv);
+      if (rows.length >= 2) {
+        const headers = rows[0].map((h) => h.trim().toLowerCase());
+        records = rows.slice(1).map((row) => {
+          const item: Record<string, string> = {};
+          headers.forEach((header, index) => { item[header] = row[index] || ""; });
+          return item;
+        });
+      }
     }
+  } catch (error) {
+    sheetWarning = error instanceof Error ? error.message : "Google Sheet load nahi hui.";
+    console.warn("Optional Google Sheet catalog unavailable:", sheetWarning);
+  }
 
-    const response = await fetch(sheetUrl, {
-      cache: "no-store",
-    });
+  const active = (item: Record<string, any>) =>
+    ["true", "yes", "1"].includes(String(item.active ?? "").toLowerCase());
+  const sort = (a: Record<string, any>, b: Record<string, any>) =>
+    Number(a.sort || 999) - Number(b.sort || 999);
 
-    if (!response.ok) {
-      throw new Error("Google Sheet load nahi hui.");
-    }
+  const sheetProducts = records.filter((item) => item.type?.toLowerCase() === "product" && active(item)).sort(sort);
+  const sheetCategories = records.filter((item) => item.type?.toLowerCase() === "category" && active(item)).sort(sort);
+  const sheetBanners = records.filter((item) => item.type?.toLowerCase() === "banner" && active(item)).sort(sort);
 
-    const csv = await response.text();
-
-    if (csv.includes("<html") || csv.includes("<!DOCTYPE")) {
-      throw new Error("Google Sheet CSV format mein publish nahi hai.");
-    }
-
-    const rows = parseCSV(csv);
-
-    if (rows.length < 2) {
-      return Response.json({
-        products: [],
-        categories: [],
-        banners: [],
-      });
-    }
-
-    const headers = rows[0].map((h) =>
-      h.trim().toLowerCase()
-    );
-
-    const records = rows.slice(1).map((row) => {
-      const item: Record<string, string> = {};
-
-      headers.forEach((header, index) => {
-        item[header] = row[index] || "";
-      });
-
-      return item;
-    });
-
-    const active = (item: Record<string, string>) =>
-      ["true", "yes", "1"].includes(
-        (item.active || "").toLowerCase()
-      );
-
-    const sort = (
-      a: Record<string, string>,
-      b: Record<string, string>
-    ) => Number(a.sort || 999) - Number(b.sort || 999);
-
-    const products = records
-      .filter((item) => item.type?.toLowerCase() === "product" && active(item))
-      .sort(sort);
-
-    const categories = records
-      .filter((item) => item.type?.toLowerCase() === "category" && active(item))
-      .sort(sort);
-
-    const banners = records
-      .filter((item) => item.type?.toLowerCase() === "banner" && active(item))
-      .sort(sort);
-
-    // Admin-managed records are stored in Supabase and appended to the Sheet catalog.
-    const { data: managed, error: managedError } = await createCatalogReader()
+  try {
+    const { data: managed, error } = await createCatalogReader()
       .from("catalog_items")
       .select("id,type,data,active,sort")
       .eq("active", true)
       .order("sort", { ascending: true });
-
-    if (managedError) throw managedError;
+    if (error) throw error;
 
     const managedRecords = (managed || []).map((row: any) => ({
       ...row.data,
@@ -129,25 +96,17 @@ export async function GET() {
       sort: String(row.sort ?? 999),
     }));
 
-    const allProducts = [...products, ...managedRecords.filter((x: any) => x.type === "product")];
-    const allCategories = [...categories, ...managedRecords.filter((x: any) => x.type === "category")];
-    const allBanners = [...banners, ...managedRecords.filter((x: any) => x.type === "banner")];
-
     return Response.json({
-      products: allProducts,
-      categories: allCategories,
-      banners: allBanners,
+      products: [...sheetProducts, ...managedRecords.filter((x: any) => x.type === "product")],
+      categories: [...sheetCategories, ...managedRecords.filter((x: any) => x.type === "category")],
+      banners: [...sheetBanners, ...managedRecords.filter((x: any) => x.type === "banner")],
+      source: { googleSheet: records.length > 0, adminCatalog: true },
+      ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     });
   } catch (error) {
-    console.error("Catalog error:", error);
-
+    console.error("Supabase catalog error:", error);
     return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Catalog load failed",
-      },
+      { error: error instanceof Error ? error.message : "Catalog load failed" },
       { status: 500 }
     );
   }
