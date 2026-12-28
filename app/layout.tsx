@@ -1,6 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PWARegister from "./components/PWARegister";
 
 export const metadata: Metadata = {
   title: "Apna Dukan | Online Grocery Shopping",
@@ -27,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="hi">
-      <body>{children}</body>
+      <body><PWARegister />{children}</body>
     </html>
   );
 }
