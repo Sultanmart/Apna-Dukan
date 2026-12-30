@@ -177,7 +177,19 @@ export default function AdminPage() {
   const paidSales = orders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
   const pendingPayments = orders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
-  const customers = Array.from(new Map(orders.map(order => [order.phone || order.customer_name, order])).values());
+  const customerMap = new Map<string, AdminOrder & { order_count: number; lifetime_spend: number; last_order_at: string }>();
+  for (const order of orders) {
+    const key = String(order.phone || order.customer_name || order.id);
+    const existing = customerMap.get(key);
+    if (existing) {
+      existing.order_count += 1;
+      existing.lifetime_spend += Number(order.total_amount ?? order.total ?? 0);
+      if (new Date(order.created_at).getTime() > new Date(existing.last_order_at).getTime()) existing.last_order_at = order.created_at;
+    } else {
+      customerMap.set(key, { ...order, order_count: 1, lifetime_spend: Number(order.total_amount ?? order.total ?? 0), last_order_at: order.created_at });
+    }
+  }
+  const customers = Array.from(customerMap.values());
 
   const isArchivedOrder = (order: AdminOrder) => String(order.order_status || "").toLowerCase() === "delivered" && String(order.payment_status || "").toLowerCase() === "paid";
   const archivedOrders = orders.filter(isArchivedOrder);
@@ -672,10 +684,10 @@ export default function AdminPage() {
 
             <section id="customers" className="mt-6 bg-white rounded-2xl shadow p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers from order history</p></div>
+                <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Har customer ke total orders, lifetime spend aur last order ki details</p></div>
                 <input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Search name, phone, city..." className="w-full rounded-xl border p-3 sm:max-w-xs" />
               </div>
-              {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p></div>)}</div>}
+              {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p><div className="mt-2 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-full bg-blue-50 px-3 py-1 text-blue-800">{customer.order_count} Orders</span><span className="rounded-full bg-green-50 px-3 py-1 text-green-800">Lifetime Spend: ₹{customer.lifetime_spend.toFixed(2)}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">Last Order: {new Date(customer.last_order_at).toLocaleDateString("en-IN")}</span>{customer.order_count > 1 && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">Repeat Customer</span>}</div></div>)}</div>}
             </section>
 
             <section id="delivery" className="mt-6 bg-white rounded-2xl shadow p-5">
