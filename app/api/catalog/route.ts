@@ -115,11 +115,11 @@ export async function GET() {
     };
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
-    const adminBanners = managedRecords.filter((x: any) => x.type === "banner");
+    const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x.data?._system_key !== "gift_offer");
     const { data: promotionRows, error: promotionError } = await createCatalogReader()
-      .from("catalog_items").select("data,active").eq("type", "promotion").limit(1);
+      .from("catalog_items").select("data,active").eq("type", "banner").limit(100);
     if (promotionError) throw promotionError;
-    const promotionRow = promotionRows?.[0];
+    const promotionRow = promotionRows?.find((row: any) => row.data?._system_key === "gift_offer");
     const promotion = promotionRow
       ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
       : { enabled: true, min_order: 500, max_gift_value: 10, gifts: ["Toffee | 2", "Candy | 3", "Small Biscuit Pack | 5", "Mini Chocolate | 10"] };
