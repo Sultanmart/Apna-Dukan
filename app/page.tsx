@@ -270,7 +270,7 @@ export default function Home() {
     (product) => isTrue(product.trending)
   );
 
-  function ProductCard({ product }: { product: Product }) {
+  function renderProductCard(product: Product) {
     const quantity = cart[product.id] || 0;
     const price = Number(product.price || 0);
     const mrp = Number(product.mrp || 0);
@@ -578,10 +578,7 @@ export default function Home() {
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {trendingProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                />
+                {renderProductCard(product)}
               ))}
             </div>
           </section>
@@ -634,10 +631,7 @@ export default function Home() {
           ) : filteredProducts.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {filteredProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                />
+                {renderProductCard(product)}
               ))}
             </div>
           ) : (
