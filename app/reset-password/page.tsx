@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -42,7 +44,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4"><div className="w-full max-w-md"><BackButton fallback="/login" /></div>
       <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-lg">
         <h1 className="text-2xl font-black text-green-700">
           Apna Dukan
