@@ -75,6 +75,7 @@ export default function Home() {
 
   const [user, setUser] = useState<any>(null);
   const [userName, setUserName] = useState("Customer");
+  const [showProfileEdit, setShowProfileEdit] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -399,12 +400,23 @@ export default function Home() {
             <select aria-label="Choose language" value={language} onChange={(e) => { setLanguage(e.target.value); localStorage.setItem("apna-dukan-language",e.target.value); }} className="max-w-28 rounded-lg border bg-white px-2 py-2 text-xs font-bold"><option value="hi">हिन्दी</option><option value="en">English</option><option value="hinglish">Hinglish</option></select>
 
             {user ? (
-              <a
-                href="/profile"
-                className="max-w-28 truncate rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white sm:max-w-none sm:text-sm"
-              >
-                👤 {userName}
-              </a>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowProfileEdit(value => !value)}
+                  className="max-w-32 truncate rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white sm:max-w-none sm:text-sm"
+                  aria-expanded={showProfileEdit}
+                >
+                  👤 {userName} ▾
+                </button>
+                {showProfileEdit && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-44 rounded-xl border bg-white p-2 shadow-xl">
+                    <a href="/profile" className="block rounded-lg px-3 py-3 text-sm font-bold text-green-800 hover:bg-green-50">
+                      ✏️ Edit Profile
+                    </a>
+                  </div>
+                )}
+              </div>
             ) : (
               <a
                 href="/login"
