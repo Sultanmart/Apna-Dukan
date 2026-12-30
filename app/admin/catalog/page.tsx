@@ -61,14 +61,14 @@ export default function CatalogAdminPage() {
  const money=(n:any)=>"₹"+Number(n||0).toLocaleString("en-IN");
  function csvRows(source:string):string[][] {
   const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
-  for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&source[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows;
  }
  function exportProducts(){
   const headers=["name","type","category","price","mrp","stock","unit","image","description","sku","active","trending","sort","discount","low_stock_limit","barcode"];
   const rows=products.map(p=>headers.map(h=>h==="type"?"product":h==="sort"?p.sort:h==="active"?p.active:h==="trending"?Boolean(p.data.trending):p.data[h]??""));
-  const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
-  const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="apna-dukan-products.csv";a.click();URL.revokeObjectURL(url);
+  const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="apna-dukan-products.csv";a.click();URL.revokeObjectURL(url);
  }
  async function importProducts(file:File){
   setImportBusy(true);setError("");setMessage("");
