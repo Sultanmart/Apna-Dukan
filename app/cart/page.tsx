@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useEffect, useState } from "react";
 
 type Product = {
@@ -132,6 +134,7 @@ export default function CartPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 p-3 sm:p-5">
+      <BackButton fallback="/" />
       <div className="mx-auto max-w-4xl">
 
         {/* HEADER */}
