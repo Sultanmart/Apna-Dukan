@@ -1,6 +1,8 @@
 
 "use client";
 
+import BottomNav from "@/app/components/BottomNav";
+
 import BackButton from "@/app/components/BackButton";
 
 import { useEffect, useState } from "react";
@@ -133,7 +135,7 @@ export default function CartPage() {
     "₹" + value.toLocaleString("en-IN");
 
   return (
-    <main className="min-h-screen bg-gray-50 p-3 sm:p-5">
+    <main className="min-h-screen bg-gray-50 p-3 sm:p-5 pb-24">
       <BackButton fallback="/" />
       <div className="mx-auto max-w-4xl">
 
@@ -357,6 +359,7 @@ export default function CartPage() {
         </div>
 
       </div>
-    </main>
+    <BottomNav />
+      </main>
   );
 }
