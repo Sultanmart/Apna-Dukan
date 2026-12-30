@@ -53,6 +53,7 @@ export async function PATCH(req: NextRequest) {
     if (error) throw error;
     return NextResponse.json({ order: data });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Update failed" }, { status: 500 });
+    const detail = e && typeof e === "object" ? e as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown } : null;
+    return NextResponse.json({ error: String(detail?.message || (e instanceof Error ? e.message : e) || "Update failed"), code: detail?.code || null, details: detail?.details || null, hint: detail?.hint || null }, { status: 500 });
   }
 }
