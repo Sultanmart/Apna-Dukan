@@ -1,5 +1,7 @@
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -44,6 +46,7 @@ export default function OrdersPage() {
   }
 
   return <main className="min-h-screen bg-gray-50 p-4"><div className="mx-auto max-w-3xl">
+    <BackButton fallback="/" />
     <header className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-black text-green-800">My Orders</h1><p className="text-sm text-gray-500">Aapke sabhi orders aur unki tracking</p></div><a href="/" className="rounded-lg bg-green-700 px-4 py-2 font-bold text-white">Shopping</a></header>
     {loading ? <p className="py-12 text-center">Orders load ho rahe hain...</p> : error ? <p className="mt-5 rounded-xl bg-red-50 p-4 text-red-700">{error}</p> : orders.length === 0 ? <div className="mt-6 rounded-xl bg-white p-8 text-center">Abhi tak koi order nahi hai.<a href="/" className="mt-3 block font-bold text-green-700">Shopping shuru karein</a></div> : orders.map(o => {
       const status = o.order_status || o.status || "Placed";
