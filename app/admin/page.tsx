@@ -31,6 +31,9 @@ export default function AdminPage() {
   const [phone, setPhone] = useState("");
   const [customerQuery, setCustomerQuery] = useState("");
   const [reportRange, setReportRange] = useState<"all" | "today" | "7" | "30">("all");
+  const [orderQuery, setOrderQuery] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
 
   const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
   const [loading, setLoading] = useState(true);
@@ -130,6 +133,16 @@ export default function AdminPage() {
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
   const customers = Array.from(new Map(orders.map(order => [order.phone || order.customer_name, order])).values());
 
+  const filteredOrders = orders.filter(order => {
+    const q = orderQuery.trim().toLowerCase();
+    const matchesQuery = !q || [order.id, order.customer_name, order.phone, order.address, order.city, order.pincode]
+      .some(value => String(value || "").toLowerCase().includes(q));
+    const status = String(order.order_status || "pending").toLowerCase();
+    const payment = String(order.payment_status || "pending").toLowerCase();
+    return matchesQuery && (orderStatusFilter === "all" || status === orderStatusFilter.toLowerCase())
+      && (paymentFilter === "all" || payment === paymentFilter);
+  });
+
   const filteredCustomers = customers.filter((customer:any) =>
     [customer.customer_name, customer.phone, customer.address, customer.city]
       .some(value => String(value || "").toLowerCase().includes(customerQuery.toLowerCase()))
@@ -158,6 +171,14 @@ export default function AdminPage() {
     link.download = "apna-dukan-orders-report.csv";
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function exportOrders() {
+    const headers = ["Order ID","Date","Customer","Phone","Address","City","Pincode","Amount","Payment Method","Payment Status","Order Status"];
+    const rows = filteredOrders.map(order => [order.id, order.created_at, order.customer_name, order.phone, order.address, order.city, order.pincode, Number(order.total_amount ?? order.total ?? 0), order.payment_method, order.payment_status, order.order_status]);
+    const csv = [headers, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a"); link.href = url; link.download = "apna-dukan-filtered-orders.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
   async function adminLogin(e: React.FormEvent) {
@@ -648,15 +669,22 @@ export default function AdminPage() {
               </h2>
 
               <div id="orders" className="mt-6 border-t pt-5">
-                <h2 className="text-xl font-black">Orders ({orders.length})</h2>
-                <button onClick={() => loadOrders(token)} className="mt-2 rounded border px-3 py-2">Refresh Orders</button>
-                {orders.map(order => <article key={order.id} className="mt-3 rounded-xl border p-4">
-                  <b>Bill AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()} · ₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b>
-                  <p className="mt-1">{order.customer_name} · {order.phone}</p><p className="text-sm">{order.address}, {order.city} - {order.pincode}</p>
-                  {(order.items||[]).map((item:any,i:number)=><p key={i} className="text-sm">{item.name} × {item.quantity} = ₹{item.subtotal}</p>)}
-                  <p className="mt-2 text-sm">Order: {order.order_status} · Payment: {order.payment_method} / {order.payment_status}</p>
-                  <select value={order.delivery_partner_id||""} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-2 w-full rounded border p-2"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
-                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded bg-green-700 px-3 py-2 text-xs font-bold text-white">{s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded bg-blue-700 px-3 py-2 text-xs font-bold text-white">Payment Received - Mark as Paid</button>}</div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Showing {filteredOrders.length} of {orders.length} recent orders</p></div>
+                  <div className="flex gap-2"><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export CSV</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
+                  <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All order statuses</option>{["pending","Accepted","Picked Up","Out for Delivery","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
+                  <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All payment statuses</option><option value="pending">Payment pending</option><option value="paid">Paid</option><option value="failed">Failed</option></select>
+                </div>
+                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">Is filter se koi order nahi mila.</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-gray-500">ORDER · {new Date(order.created_at).toLocaleString("en-IN")}</p><b>AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()}</b></div><b className="text-lg text-green-800">₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b></div>
+                  <p className="mt-2 font-bold">{order.customer_name} · {order.phone}</p><p className="text-sm text-gray-600">{order.address}, {order.city} - {order.pincode}</p>
+                  <div className="mt-3 rounded-lg bg-slate-50 p-3">{(order.items||[]).map((item:any,i:number)=><div key={i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><b>₹{Number(item.subtotal||0).toLocaleString("en-IN")}</b></div>)}</div>
+                  <p className="mt-2 text-sm">Order: <b>{order.order_status || "pending"}</b> · Payment: <b>{order.payment_method} / {order.payment_status || "pending"}</b></p>
+                  <select value={order.delivery_partner_id||""} disabled={orderBusy===order.id} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-3 w-full rounded-lg border bg-white p-2 text-sm"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
+                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id || order.order_status===s || order.order_status==="Cancelled"} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{orderBusy===order.id?"Saving...":s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Mark Payment Paid</button>}{!["Delivered","Cancelled"].includes(order.order_status)&&<button disabled={orderBusy===order.id} onClick={()=>{if(window.confirm("Is order ko cancel karna hai?"))updateOrder(order.id,{order_status:"Cancelled"});}} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-40">Cancel Order</button>}</div>
                 </article>)}
               </div>
 
