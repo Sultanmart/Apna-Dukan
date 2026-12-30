@@ -176,8 +176,8 @@ export default function AdminPage() {
   function exportOrders() {
     const headers = ["Order ID","Date","Customer","Phone","Address","City","Pincode","Amount","Payment Method","Payment Status","Order Status"];
     const rows = filteredOrders.map(order => [order.id, order.created_at, order.customer_name, order.phone, order.address, order.city, order.pincode, Number(order.total_amount ?? order.total ?? 0), order.payment_method, order.payment_status, order.order_status]);
-    const csv = [headers, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const csv = [headers, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
     const link = document.createElement("a"); link.href = url; link.download = "apna-dukan-filtered-orders.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
