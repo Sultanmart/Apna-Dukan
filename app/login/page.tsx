@@ -69,43 +69,31 @@ export default function LoginPage() {
     }
   }
 
-  async function handlePhoneSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage("");
-    setLoading(true);
-    try {
-      const formattedPhone = normalizedPhone();
-      if (!formattedPhone) throw new Error("10 digit ka sahi mobile number dalein.");
+  const phoneLoginEmail = (digits: string) => "91" + digits + "@phone.apnadukan.in";
 
-      if (!otpSent) {
-        const { error } = await supabase.auth.signInWithOtp({
-          phone: formattedPhone,
-          options: {
-            shouldCreateUser: true,
-            ...(mode === "signup" && name.trim()
-              ? { data: { full_name: name.trim() } }
-              : {}),
-          },
-        });
-        if (error) throw error;
-        setOtpSent(true);
-        setMessage(`OTP ${formattedPhone} par bhej diya gaya hai.`);
-      } else {
-        if (!/^\\d{6}$/.test(otp.trim())) throw new Error("6 digit ka OTP dalein.");
-        const { error } = await supabase.auth.verifyOtp({
-          phone: formattedPhone,
-          token: otp.trim(),
-          type: "sms",
-        });
-        if (error) throw error;
-        window.location.href = "/profile";
-        return;
-      }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "OTP process nahi ho paya.");
-    } finally {
-      setLoading(false);
-    }
+  async function handlePhoneSubmit(e: React.FormEvent) {
+    e.preventDefault(); setMessage(""); setLoading(true);
+    try {
+      const digits = phone.replace(/\D/g, "").slice(-10);
+      if (!/^\d{10}$/.test(digits)) throw new Error("10 digit ka sahi mobile number dalein.");
+      if (password.length < 6) throw new Error("Password kam se kam 6 characters ka hona chahiye.");
+      const emailAlias = phoneLoginEmail(digits);
+      if (mode === "signup") {
+        if (!name.trim()) throw new Error("Apna poora naam dalein.");
+        const { data, error } = await supabase.auth.signUp({ email: emailAlias, password, options: { data: { full_name: name.trim(), phone: "+91" + digits, auth_method: "phone" } } });
+        if (error) {
+          if (/already registered|already been registered|user already registered/i.test(error.message)) throw new Error("Is mobile number se account pehle se bana hua hai. Login karein.");
+          throw error;
+        }
+        if (data.session) { window.location.href = "/profile"; return; }
+        setMessage("Account bana, lekin Supabase me Email Confirmation ON hai. Admin ko ise OFF karna hoga; tab bina OTP registration chalega.");
+      } else if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({ email: emailAlias, password });
+        if (error) { if (/invalid login credentials/i.test(error.message)) throw new Error("Mobile number ya password galat hai."); throw error; }
+        window.location.href = "/profile"; return;
+      } else { throw new Error("Phone account password reset abhi available nahi hai."); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Login nahi ho paya."); }
+    finally { setLoading(false); }
   }
 
   return (
@@ -150,33 +138,16 @@ export default function LoginPage() {
           </form>
         ) : (
           <form onSubmit={handlePhoneSubmit} className="space-y-4">
-            {mode === "signup" && !otpSent && (
-              <input required value={name} onChange={e => setName(e.target.value)}
-                placeholder="Poora Naam" className="w-full rounded-lg border p-3" />
-            )}
+            {mode === "signup" && <input required value={name} onChange={e => setName(e.target.value)} placeholder="Poora Naam" className="w-full rounded-lg border p-3" />}
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">Mobile Number</label>
               <div className="flex">
                 <span className="rounded-l-lg border border-r-0 bg-gray-100 px-3 py-3 text-gray-700">+91</span>
-                <input required type="tel" inputMode="numeric" maxLength={10}
-                  value={phone} disabled={otpSent}
-                  onChange={e => setPhone(e.target.value.replace(/\\D/g, "").slice(0, 10))}
-                  placeholder="10 digit mobile number"
-                  className="w-full rounded-r-lg border p-3 disabled:bg-gray-100" />
+                <input required type="tel" inputMode="numeric" maxLength={10} value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10 digit mobile number" className="w-full rounded-r-lg border p-3" />
               </div>
             </div>
-            {otpSent && (
-              <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                value={otp} onChange={e => setOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))}
-                placeholder="6 digit OTP" className="w-full rounded-lg border p-3 text-center text-lg tracking-[0.4em]" />
-            )}
-            <button disabled={loading} className="w-full rounded-lg bg-green-700 p-3 font-bold text-white disabled:opacity-60">
-              {loading ? "Please Wait..." : otpSent ? "Verify OTP & Continue" : "Send OTP"}
-            </button>
-            {otpSent && (
-              <button type="button" onClick={() => { setOtpSent(false); setOtp(""); setMessage(""); }}
-                className="w-full text-sm font-semibold text-green-700">Number change karein</button>
-            )}
+            <input required minLength={6} type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Password (kam se kam 6 characters)" className="w-full rounded-lg border p-3" />
+            <button disabled={loading} className="w-full rounded-lg bg-green-700 p-3 font-bold text-white disabled:opacity-60">{loading ? "Please Wait..." : mode === "signup" ? "Mobile se Register karein" : "Mobile se Login karein"}</button>
           </form>
         )}
 
@@ -200,7 +171,7 @@ export default function LoginPage() {
         </div>
         {method === "phone" && mode !== "forgot" && (
           <p className="mt-5 text-center text-xs text-gray-500">
-            Mobile OTP ke liye SMS verification zaroori hai. Aapka number verify hone ke baad hi account login hoga.
+            OTP nahi lagega. Mobile number aur password se account banega aur login hoga.
           </p>
         )}
       </div>
