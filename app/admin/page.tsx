@@ -29,6 +29,8 @@ export default function AdminPage() {
   const [orderBusy, setOrderBusy] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [reportRange, setReportRange] = useState<"all" | "today" | "7" | "30">("all");
 
   const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
   const [loading, setLoading] = useState(true);
@@ -127,6 +129,36 @@ export default function AdminPage() {
   const pendingPayments = orders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
   const customers = Array.from(new Map(orders.map(order => [order.phone || order.customer_name, order])).values());
+
+  const filteredCustomers = customers.filter((customer:any) =>
+    [customer.customer_name, customer.phone, customer.address, customer.city]
+      .some(value => String(value || "").toLowerCase().includes(customerQuery.toLowerCase()))
+  );
+  const reportOrders = orders.filter(order => {
+    if (reportRange === "all") return true;
+    const date = new Date(order.created_at);
+    if (Number.isNaN(date.getTime())) return false;
+    const now = new Date();
+    if (reportRange === "today") return date.toDateString() === now.toDateString();
+    return date.getTime() >= now.getTime() - Number(reportRange) * 86400000;
+  });
+  const reportSales = reportOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const reportPaid = reportOrders.filter(order => order.payment_status?.toLowerCase() === "paid")
+    .reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const reportPending = reportOrders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
+  const reportDelivered = reportOrders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
+
+  function exportReport() {
+    const headers = ["Order ID","Date","Customer","Phone","City","Amount","Payment Method","Payment Status","Order Status"];
+    const rows = reportOrders.map(order => [order.id, order.created_at, order.customer_name, order.phone, order.city, Number(order.total_amount ?? order.total ?? 0), order.payment_method, order.payment_status, order.order_status]);
+    const csv = [headers, ...rows].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "apna-dukan-orders-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function adminLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -530,7 +562,7 @@ export default function AdminPage() {
               </button>
             </header>
 
-<nav className="sticky top-0 z-30 mt-4 flex gap-2 overflow-x-auto rounded-xl border bg-white/95 p-2 shadow-sm backdrop-blur md:static md:flex-wrap">{[{id:"overview",label:"Overview"},{id:"customers",label:"Customers"},{id:"delivery",label:"Delivery"},{id:"orders",label:"Orders"}].map(item=><a key={item.id} href={"#"+item.id} className="shrink-0 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-green-100 hover:text-green-800">{item.label}</a>)}</nav>
+<nav className="sticky top-0 z-30 mt-4 flex gap-2 overflow-x-auto rounded-xl border bg-white/95 p-2 shadow-sm backdrop-blur md:static md:flex-wrap">{[{id:"overview",label:"Overview"},{id:"reports",label:"Reports"},{id:"customers",label:"Customers"},{id:"delivery",label:"Delivery"},{id:"orders",label:"Orders"}].map(item=><a key={item.id} href={"#"+item.id} className="shrink-0 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-green-100 hover:text-green-800">{item.label}</a>)}</nav>
 
             {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
@@ -543,11 +575,32 @@ export default function AdminPage() {
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Delivered Orders</p><p className="text-2xl font-black">{deliveredOrders}</p></div>
             </section>
 
+            <section id="reports" className="mt-6 bg-white rounded-2xl shadow p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Latest 300 loaded orders</p></div>
+                <div className="flex flex-wrap gap-2">
+                  <select value={reportRange} onChange={e=>setReportRange(e.target.value as "all"|"today"|"7"|"30")} className="rounded-lg border px-3 py-2 text-sm font-semibold" aria-label="Report date range">
+                    <option value="all">All loaded orders</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+                  </select>
+                  <button onClick={exportReport} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-bold text-white">Download CSV</button>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Orders</p><p className="text-2xl font-black">{reportOrders.length}</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Order Value</p><p className="text-2xl font-black">₹{reportSales.toLocaleString("en-IN")}</p></div>
+                <div className="rounded-xl bg-green-50 p-4"><p className="text-xs text-green-700">Paid Amount</p><p className="text-2xl font-black text-green-800">₹{reportPaid.toLocaleString("en-IN")}</p></div>
+                <div className="rounded-xl bg-orange-50 p-4"><p className="text-xs text-orange-700">Pending Payments</p><p className="text-2xl font-black text-orange-800">{reportPending}</p></div>
+              </div>
+              <p className="mt-3 text-sm text-slate-600">Delivered orders: <b>{reportDelivered}</b> · Unpaid / pending: <b>{reportPending}</b></p>
+              <p className="mt-1 text-xs text-slate-400">यह रिपोर्ट फिलहाल API से मिले latest 300 orders पर आधारित है; पूरे इतिहास की accounting report नहीं है।</p>
+            </section>
+
             <section id="customers" className="mt-6 bg-white rounded-2xl shadow p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="text-xl font-black">Customer Directory ({customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers</p></div>
+                <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers</p></div>
+                <input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Search name, phone, city..." className="w-full rounded-xl border p-3 sm:max-w-xs" />
               </div>
-              {customers.length === 0 ? <p className="py-5 text-gray-500">Abhi customer records nahi hain.</p> : <div className="mt-4 space-y-3">{customers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p></div>)}</div>}
+              {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p></div>)}</div>}
             </section>
 
             <section id="delivery" className="mt-6 bg-white rounded-2xl shadow p-5">
