@@ -35,6 +35,7 @@ export default function AdminPage() {
   const [phone, setPhone] = useState("");
   const [customerQuery, setCustomerQuery] = useState("");
   const [reportRange, setReportRange] = useState<"all" | "today" | "7" | "30" | "month">("all");
+  const [businessMonth, setBusinessMonth] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; });
   const [orderQuery, setOrderQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
@@ -173,6 +174,18 @@ export default function AdminPage() {
     return () => { active = false; window.clearInterval(timer); };
   }, [token]);
 
+  const monthlyOrders = orders.filter(order => {
+    const d = new Date(order.created_at);
+    return !Number.isNaN(d.getTime()) && `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}` === businessMonth;
+  });
+  const monthlyCancelled = monthlyOrders.filter(order => String(order.order_status || "").toLowerCase() === "cancelled");
+  const monthlyValid = monthlyOrders.filter(order => String(order.order_status || "").toLowerCase() !== "cancelled");
+  const orderAmount = (order: AdminOrder) => Number(order.total_amount ?? order.total ?? 0);
+  const monthlyGross = monthlyOrders.reduce((sum, order) => sum + orderAmount(order), 0);
+  const monthlyCancelledAmount = monthlyCancelled.reduce((sum, order) => sum + orderAmount(order), 0);
+  const monthlyNet = monthlyValid.reduce((sum, order) => sum + orderAmount(order), 0);
+  const monthlyPaid = monthlyValid.filter(order => String(order.payment_status || "").toLowerCase() === "paid").reduce((sum, order) => sum + orderAmount(order), 0);
+  const monthlyPending = monthlyValid.filter(order => String(order.payment_status || "").toLowerCase() !== "paid");
   const validSalesOrders = orders.filter(order => String(order.order_status || "").toLowerCase() !== "cancelled");
   const totalSales = validSalesOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
   const paidSales = validSalesOrders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
@@ -655,6 +668,20 @@ export default function AdminPage() {
 
             {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
+
+            <section className="mt-6 rounded-2xl bg-white p-5 shadow">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 className="text-xl font-black">Monthly Business Report</h2><p className="text-sm text-slate-500">Selected month ka order aur payment summary</p></div>
+                <input type="month" value={businessMonth} onChange={e=>setBusinessMonth(e.target.value)} className="rounded-lg border px-3 py-2 font-semibold" aria-label="Select report month" />
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Total Orders</p><p className="text-2xl font-black">{monthlyOrders.length}</p><p className="text-xs text-slate-500">₹{monthlyGross.toLocaleString("en-IN")} total value</p></div>
+                <div className="rounded-xl bg-red-50 p-4"><p className="text-xs text-red-700">Cancelled Orders</p><p className="text-2xl font-black text-red-800">{monthlyCancelled.length}</p><p className="text-xs text-red-700">₹{monthlyCancelledAmount.toLocaleString("en-IN")} cancelled value</p></div>
+                <div className="rounded-xl bg-green-50 p-4"><p className="text-xs text-green-700">Successful Orders</p><p className="text-2xl font-black text-green-800">{monthlyValid.length}</p><p className="text-xs text-green-700">₹{monthlyNet.toLocaleString("en-IN")} valid order value</p></div>
+                <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">Paid Amount</p><p className="text-2xl font-black text-emerald-800">₹{monthlyPaid.toLocaleString("en-IN")}</p><p className="text-xs text-emerald-700">{monthlyPending.length} payment(s) pending</p></div>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Cancelled orders ko valid sales aur paid amount se exclude kiya gaya hai. Report currently loaded order history par based hai.</p>
+            </section>
 
             <section id="overview" className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (Latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
