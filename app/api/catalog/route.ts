@@ -2,7 +2,8 @@
 import { createClient } from "@supabase/supabase-js";
 
 // Public catalog data can be cached briefly to reduce repeat database reads.
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function createCatalogReader() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -116,14 +117,15 @@ export async function GET() {
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
     const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x.data?._system_key !== "gift_offer");
-    // Gift settings are saved by Admin as type="promotion" (not banner).
-    // Read the row even when disabled so the Admin OFF switch is respected.
+    // Admin stores Gift Offer as a special banner row (_system_key=gift_offer).
+    // The table-level active flag is intentionally false for this system row;
+    // the actual ON/OFF setting lives inside data.enabled.
     const { data: promotionRow, error: promotionError } = await createCatalogReader()
-      .from("catalog_items").select("data,active").eq("type", "promotion")
-      .maybeSingle();
+      .from("catalog_items").select("data").eq("type", "banner")
+      .filter("data->>_system_key", "eq", "gift_offer").maybeSingle();
     if (promotionError) throw promotionError;
-    const promotion = promotionRow
-      ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
+    const promotion = promotionRow?.data
+      ? { ...promotionRow.data, enabled: promotionRow.data.enabled === true }
       : { enabled: false, min_order: 500, max_gift_value: 10, gifts: [] };
 
     return Response.json({
