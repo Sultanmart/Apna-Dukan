@@ -1,6 +1,8 @@
 
 "use client";
 
+import BottomNav from "@/app/components/BottomNav";
+
 import BackButton from "@/app/components/BackButton";
 
 import { useEffect, useState } from "react";
@@ -66,7 +68,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 p-5">
+    <main className="min-h-screen bg-gray-50 p-5 pb-24">
       <BackButton fallback="/" />
       <div className="mx-auto max-w-lg rounded-2xl bg-white p-6 shadow-lg">
         <img
@@ -160,6 +162,7 @@ export default function ProfilePage() {
           Logout
         </button>
       </div>
-    </main>
+    <BottomNav />
+      </main>
   );
 }
