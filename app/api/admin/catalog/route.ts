@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!(await authorized(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
   const { data, error } = await db.from("catalog_items").select("*").order("sort").order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ items: data || [] });
+  return NextResponse.json({ items: (data || []).map((row: any) => row.data?._system_key === "gift_offer" ? { ...row, type: "promotion" } : row) });
 }
 export async function POST(req: NextRequest) {
   if (!(await authorized(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
@@ -49,9 +49,11 @@ export async function POST(req: NextRequest) {
       sort: Number(b.sort || 999),
       link: String(b.link || ""),
     };
-    const { data, error } = await db.from("catalog_items").insert({ type, data: payload, active: payload.active, sort: payload.sort }).select("*").single();
+    const isGiftOffer = type === "promotion";
+    if (isGiftOffer) payload._system_key = "gift_offer";
+    const { data, error } = await db.from("catalog_items").insert({ type: isGiftOffer ? "banner" : type, data: payload, active: isGiftOffer ? false : payload.active, sort: payload.sort }).select("*").single();
     if (error) throw error;
-    return NextResponse.json({ item: data }, { status: 201 });
+    return NextResponse.json({ item: data?._system_key === "gift_offer" ? { ...data, type: "promotion" } : data }, { status: 201 });
   } catch (e: any) { return NextResponse.json({ error: e instanceof Error ? e.message : "Create failed", code: e?.code, details: e?.details, hint: e?.hint }, { status: 500 }); }
 }
 export async function PATCH(req: NextRequest) {
@@ -59,9 +61,11 @@ export async function PATCH(req: NextRequest) {
   try {
     const b = await req.json();
     if (!b.id || !b.data || typeof b.data !== "object") return NextResponse.json({ error: "ID and data are required" }, { status: 400 });
-    const { data, error } = await db.from("catalog_items").update({ data: b.data, active: b.data.active !== false, sort: Number(b.data.sort || 999), updated_at: new Date().toISOString() }).eq("id", b.id).select("*").single();
+    const isGiftOffer = b.data?._system_key === "gift_offer" || b.data?.type === "promotion";
+    const storedData = isGiftOffer ? { ...b.data, _system_key: "gift_offer" } : b.data;
+    const { data, error } = await db.from("catalog_items").update({ data: storedData, active: isGiftOffer ? false : b.data.active !== false, sort: Number(b.data.sort || 999), updated_at: new Date().toISOString() }).eq("id", b.id).select("*").single();
     if (error) throw error;
-    return NextResponse.json({ item: data });
+    return NextResponse.json({ item: data?._system_key === "gift_offer" ? { ...data, type: "promotion" } : data });
   } catch (e: any) { return NextResponse.json({ error: e instanceof Error ? e.message : "Update failed", code: e?.code, details: e?.details, hint: e?.hint }, { status: 500 }); }
 }
 export async function DELETE(req: NextRequest) {
