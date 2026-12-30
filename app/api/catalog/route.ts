@@ -1,6 +1,9 @@
 
 import { createClient } from "@supabase/supabase-js";
 
+// Public catalog data can be cached briefly to reduce repeat database reads.
+export const revalidate = 30;
+
 function createCatalogReader() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -120,6 +123,10 @@ export async function GET() {
       banners: mergeById(sheetBanners, adminBanners),
       source: { googleSheet: records.length > 0, adminCatalog: true },
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
+    }, {
+      headers: {
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+      },
     });
   } catch (error) {
     console.error("Supabase catalog error:", error);
