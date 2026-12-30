@@ -78,6 +78,7 @@ export default function CheckoutPage() {
         setName(authData.user.user_metadata?.full_name || authData.user.user_metadata?.name || "");
         setPhone(authData.user.user_metadata?.phone || authData.user.phone || "");
         setProducts(loaded);
+        setPromotion(data.promotion || null);
         setCart(saved);
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : "Checkout लोड नहीं हुआ।");
