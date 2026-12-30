@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const token = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Login required" }, { status: 401 });
     const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error: authError } = await auth.auth.getUser(token);
