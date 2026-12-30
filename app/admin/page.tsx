@@ -38,7 +38,7 @@ export default function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
-  const [orderView, setOrderView] = useState<"active" | "archived">("active");
+  const [orderView, setOrderView] = useState<"active" | "archived" | "cancelled">("active");
 
   const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
   const [loading, setLoading] = useState(true);
@@ -181,9 +181,11 @@ export default function AdminPage() {
 
   const isArchivedOrder = (order: AdminOrder) => String(order.order_status || "").toLowerCase() === "delivered" && String(order.payment_status || "").toLowerCase() === "paid";
   const archivedOrders = orders.filter(isArchivedOrder);
-  const activeOrders = orders.filter(order => !isArchivedOrder(order));
+  const cancelledOrders = orders.filter(order => String(order.order_status || "").toLowerCase() === "cancelled");
+  const activeOrders = orders.filter(order => !isArchivedOrder(order) && String(order.order_status || "").toLowerCase() !== "cancelled");
+  const visibleOrders = orderView === "active" ? activeOrders : orderView === "archived" ? archivedOrders : cancelledOrders;
 
-  const filteredOrders = (orderView === "active" ? activeOrders : archivedOrders).filter(order => {
+  const filteredOrders = visibleOrders.filter(order => {
     const q = orderQuery.trim().toLowerCase();
     const matchesQuery = !q || [order.id, order.customer_name, order.phone, order.address, order.city, order.pincode]
       .some(value => String(value || "").toLowerCase().includes(q));
@@ -722,15 +724,15 @@ export default function AdminPage() {
 
               <div id="orders" className="mt-6 border-t pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Active: {activeOrders.length} · Completed & paid archive: {archivedOrders.length} · Auto-check every 10 seconds</p></div>
+                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Active: {activeOrders.length} · Completed & paid: {archivedOrders.length} · Cancelled: {cancelledOrders.length} · Auto-check every 10 seconds</p></div>
                   <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export Excel (CSV)</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered aur Paid dono hone par order Active list se hatkar Completed & Paid mein chala jayega. Pending payment wale delivered orders Active mein rahenge.</p><div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button><button onClick={()=>setOrderView("cancelled")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="cancelled"?"bg-red-700 text-white":"border bg-white"}`}>Cancelled ({cancelledOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered + Paid orders Completed & Paid mein aur Cancelled orders Cancelled section mein chale jayenge. Dono Active list se hatkar record mein safe rahenge.</p><div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
                   <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All order statuses</option>{["pending","Accepted","Picked Up","Out for Delivery","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
                   <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All payment statuses</option><option value="pending">Payment pending</option><option value="paid">Paid</option><option value="failed">Failed</option></select>
                 </div>
-                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">{orderView==="archived"?"Abhi koi Delivered + Paid order archive mein nahi hai.":"Koi active order nahi hai."}</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
+                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">{orderView==="archived"?"Abhi koi Delivered + Paid order archive mein nahi hai.":orderView==="cancelled"?"Abhi koi cancelled order nahi hai.":"Koi active order nahi hai."}</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-gray-500">ORDER · {new Date(order.created_at).toLocaleString("en-IN")}</p><b>AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()}</b></div><b className="text-lg text-green-800">₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b></div>
                   <p className="mt-2 font-bold">{order.customer_name} · {order.phone}</p><p className="text-sm text-gray-600">{order.address}, {order.city} - {order.pincode}</p>
                   <div className="mt-3 rounded-lg bg-slate-50 p-3">{(order.items||[]).map((item:any,i:number)=><div key={i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><b>₹{Number(item.subtotal||0).toLocaleString("en-IN")}</b></div>)}</div>
