@@ -178,11 +178,12 @@ export default function AdminPage() {
         const nextOrders: AdminOrder[] = data.orders || [];
         const nextIds = new Set(nextOrders.map(order => order.id));
         const hasBaseline = latestOrderIds.current.size > 0;
-        const hasNewOrder = hasBaseline && nextOrders.some(order => !latestOrderIds.current.has(order.id));
+        const newOrder = hasBaseline ? nextOrders.find(order => !latestOrderIds.current.has(order.id)) : undefined;
+        const hasNewOrder = Boolean(newOrder);
         latestOrderIds.current = nextIds;
         setOrders(nextOrders);
         if (hasNewOrder) {
-          const newest = nextOrders.find(order => !latestOrderIds.current.has(order.id));
+          const newest = newOrder;
           setMessage("Naya customer order receive hua hai" + (newest?.customer_name ? " — " + newest.customer_name : "") + ".");
           playNewOrderAlert();
           if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
