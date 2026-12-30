@@ -362,7 +362,7 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-24 text-gray-900 md:pb-0">
+    <main className="min-h-screen bg-gray-50 pb-44 text-gray-900 md:pb-0">
 
       {/* HEADER */}
       <header className="sticky top-0 z-30 border-b bg-white shadow-sm">
@@ -577,9 +577,7 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {trendingProducts.map((product) => (
-                {renderProductCard(product)}
-              ))}
+              {trendingProducts.map((product) => renderProductCard(product))}
             </div>
           </section>
         )}
@@ -630,9 +628,7 @@ export default function Home() {
             </div>
           ) : filteredProducts.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {filteredProducts.map((product) => (
-                {renderProductCard(product)}
-              ))}
+              {filteredProducts.map((product) => renderProductCard(product))}
             </div>
           ) : (
             <div className="py-12 text-center text-gray-500">
@@ -657,7 +653,7 @@ export default function Home() {
 
       {/* CART SUMMARY */}
       {cartCount > 0 && (
-        <div className="sticky bottom-3 z-30 mx-auto max-w-7xl px-3 sm:px-5">
+        <div className="fixed bottom-[calc(68px+env(safe-area-inset-bottom))] left-0 right-0 z-40 mx-auto max-w-7xl px-3 sm:px-5 md:static md:bottom-auto">
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-green-800 p-4 text-white shadow-xl">
 
             <div>
