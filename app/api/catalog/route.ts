@@ -116,7 +116,13 @@ export async function GET() {
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
     const adminBanners = managedRecords.filter((x: any) => x.type === "banner");
-    const promotion = managedRecords.find((x: any) => x.type === "promotion")?.data || null;
+    const { data: promotionRows, error: promotionError } = await createCatalogReader()
+      .from("catalog_items").select("data,active").eq("type", "promotion").limit(1);
+    if (promotionError) throw promotionError;
+    const promotionRow = promotionRows?.[0];
+    const promotion = promotionRow
+      ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
+      : { enabled: true, min_order: 500, max_gift_value: 10, gifts: ["Toffee | 2", "Candy | 3", "Small Biscuit Pack | 5", "Mini Chocolate | 10"] };
 
     return Response.json({
       products: mergeById(sheetProducts, adminProducts),
