@@ -127,10 +127,11 @@ export async function POST(req: NextRequest) {
         gift.name && Number.isFinite(gift.value) && gift.value >= 0 && gift.value <= maxGiftValue
       );
       if (eligibleGifts.length) {
-        freeGift = eligibleGifts[Math.floor(Math.random() * eligibleGifts.length)];
+        const selectedGift = eligibleGifts[Math.floor(Math.random() * eligibleGifts.length)];
+        freeGift = selectedGift;
         safeItems.push({
-          product_id: "free-gift", name: freeGift.name + " (FREE GIFT)", category: "Free Gift",
-          image: "", price: 0, mrp: freeGift.value, quantity: 1, subtotal: 0, is_free_gift: true,
+          product_id: "free-gift", name: selectedGift.name + " (FREE GIFT)", category: "Free Gift",
+          image: "", price: 0, mrp: selectedGift.value, quantity: 1, subtotal: 0, is_free_gift: true,
         });
       }
     }
