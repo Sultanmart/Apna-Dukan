@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
     const { data: updated, error } = await db.from("orders")
       .update({ order_status: "Cancelled", status: "Cancelled" })
       .eq("id", orderId).eq("user_id", data.user.id)
-      .in("order_status", ["pending", "Placed"]).select("id,order_status,status").single();
+      .select("id,order_status,status").single();
     if (error) throw error;
     return NextResponse.json({ order: updated });
   } catch (e) {
