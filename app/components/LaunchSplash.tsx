@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function LaunchSplash() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
+  const started = useRef(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(false), 1900);
-    return () => window.clearTimeout(timer);
+    if (started.current) return;
+    started.current = true;
+    const seenKey = "apna-dukan-welcome-shown";
+    if (window.sessionStorage.getItem(seenKey) === "1") return;
+    window.sessionStorage.setItem(seenKey, "1");
+    setVisible(true);
+    // Intentionally keep this timeout through React Strict Mode effect replay.
+    window.setTimeout(() => setVisible(false), 1900);
   }, []);
 
   if (!visible) return null;
