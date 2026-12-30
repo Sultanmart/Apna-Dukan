@@ -69,16 +69,60 @@ export async function POST(req: NextRequest) {
     const { data: managed, error: managedError } = await db
       .from("catalog_items")
       .select("id,type,data,active")
-      .eq("type", "product")
-      .eq("active", true);
+      .eq("type", "product");
     if (managedError) throw managedError;
+
+    // Use catalog_items as the canonical inventory source. Keep Sheet IDs/SKUs
+    // as aliases, but persist the real catalog row ID into every new order item.
     for (const row of managed || []) {
-      products.set(String(row.id), {
+      const managedProduct = {
         ...(row.data || {}),
         id: String(row.id),
         type: "product",
         active: row.active ? "true" : "false",
-      });
+      };
+      products.set(String(row.id), managedProduct);
+      const externalId = String(row.data?.external_id || row.data?.sku || "").trim();
+      if (externalId) products.set(externalId, managedProduct);
+    }
+
+    for (const [sheetKey, sheetProduct] of [...products.entries()]) {
+      if (sheetProduct.type !== "product" || !sheetKey) continue;
+      const matchingManaged = (managed || []).find((row: any) =>
+        String(row.id) === sheetKey ||
+        String(row.data?.external_id || "") === sheetKey ||
+        (sheetProduct.sku && String(row.data?.sku || "") === String(sheetProduct.sku))
+      );
+      if (matchingManaged) {
+        products.set(sheetKey, {
+          ...(matchingManaged.data || {}),
+          id: String(matchingManaged.id),
+          type: "product",
+          active: matchingManaged.active ? "true" : "false",
+        });
+        continue;
+      }
+
+      const externalId = String(sheetProduct.id || sheetProduct.sku || sheetKey).trim();
+      const { data: created, error: createError } = await db
+        .from("catalog_items")
+        .insert({
+          type: "product",
+          active: ["true", "yes", "1"].includes(String(sheetProduct.active).toLowerCase()),
+          sort: Number(sheetProduct.sort || 999),
+          data: { ...sheetProduct, external_id: externalId, sku: String(sheetProduct.sku || externalId) },
+        })
+        .select("id,type,data,active")
+        .single();
+      if (createError) throw createError;
+      const syncedProduct = {
+        ...(created.data || {}),
+        id: String(created.id),
+        type: "product",
+        active: created.active ? "true" : "false",
+      };
+      products.set(sheetKey, syncedProduct);
+      products.set(externalId, syncedProduct);
     }
     if (products.size === 0) throw new Error("Product catalog खाली है।");
     const safeItems = [];
@@ -104,7 +148,7 @@ export async function POST(req: NextRequest) {
       const mrp = Number.isFinite(rawMrp) && rawMrp >= price ? rawMrp : price;
       const line = Math.round(price * qty * 100) / 100;
       subtotal = Math.round((subtotal + line) * 100) / 100;
-      safeItems.push({ product_id: requestedId, name: String(product.name || "Product"), category: String(product.category || ""),
+      safeItems.push({ product_id: String(product.id || requestedId), name: String(product.name || "Product"), category: String(product.category || ""),
         image: String(product.image || ""), price, mrp, quantity: qty, subtotal: line });
     }
     let freeGift: { name: string; value: number } | null = null;
