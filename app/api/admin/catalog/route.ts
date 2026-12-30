@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await db.from("catalog_items").insert({ type, data: payload, active: payload.active, sort: payload.sort }).select("*").single();
     if (error) throw error;
     return NextResponse.json({ item: data }, { status: 201 });
-  } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Create failed" }, { status: 500 }); }
+  } catch (e: any) { return NextResponse.json({ error: e instanceof Error ? e.message : "Create failed", code: e?.code, details: e?.details, hint: e?.hint }, { status: 500 }); }
 }
 export async function PATCH(req: NextRequest) {
   if (!(await authorized(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest) {
     const { data, error } = await db.from("catalog_items").update({ data: b.data, active: b.data.active !== false, sort: Number(b.data.sort || 999), updated_at: new Date().toISOString() }).eq("id", b.id).select("*").single();
     if (error) throw error;
     return NextResponse.json({ item: data });
-  } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "Update failed" }, { status: 500 }); }
+  } catch (e: any) { return NextResponse.json({ error: e instanceof Error ? e.message : "Update failed", code: e?.code, details: e?.details, hint: e?.hint }, { status: 500 }); }
 }
 export async function DELETE(req: NextRequest) {
   if (!(await authorized(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
