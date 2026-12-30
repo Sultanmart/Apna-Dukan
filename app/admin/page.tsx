@@ -3,7 +3,7 @@
 
 import BackButton from "@/app/components/BackButton";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const ADMIN_EMAIL = "ashuraza456@gmail.com";
@@ -28,6 +28,7 @@ export default function AdminPage() {
 
   const [partners, setPartners] = useState<Partner[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const latestOrderIds = useRef<Set<string>>(new Set());
   const [orderBusy, setOrderBusy] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -128,6 +129,34 @@ export default function AdminPage() {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const response = await fetch("/api/admin/orders", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active) return;
+        const nextOrders: AdminOrder[] = data.orders || [];
+        const nextIds = new Set(nextOrders.map(order => order.id));
+        const hasBaseline = latestOrderIds.current.size > 0;
+        const hasNewOrder = hasBaseline && nextOrders.some(order => !latestOrderIds.current.has(order.id));
+        latestOrderIds.current = nextIds;
+        setOrders(nextOrders);
+        if (hasNewOrder) {
+          setMessage("Naya customer order receive hua hai.");
+          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+            new Notification("Apna Dukan: New Order", { body: "Naya order receive hua hai. Admin Orders check karein." });
+          }
+        }
+      } catch { /* Keep the last successfully loaded order list. */ }
+    };
+    latestOrderIds.current = new Set(orders.map(order => order.id));
+    const timer = window.setInterval(poll, 20000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [token]);
 
   const totalSales = orders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
   const paidSales = orders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
