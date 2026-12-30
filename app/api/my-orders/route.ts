@@ -21,3 +21,32 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Could not load orders" }, { status: 500 });
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const token = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    if (!token) return NextResponse.json({ error: "Login required" }, { status: 401 });
+    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error: authError } = await auth.auth.getUser(token);
+    if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
+    const body = await req.json();
+    const orderId = String(body.orderId || "").trim();
+    if (!orderId) return NextResponse.json({ error: "Order ID required" }, { status: 400 });
+    const { data: order, error: readError } = await db.from("orders")
+      .select("id,user_id,order_status,status").eq("id", orderId).eq("user_id", data.user.id).maybeSingle();
+    if (readError) throw readError;
+    if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    const current = String(order.order_status || order.status || "pending").toLowerCase();
+    if (!["pending", "placed"].includes(current)) {
+      return NextResponse.json({ error: "Order ab cancel nahi ho sakta. Admin se sampark karein." }, { status: 409 });
+    }
+    const { data: updated, error } = await db.from("orders")
+      .update({ order_status: "Cancelled", status: "Cancelled" })
+      .eq("id", orderId).eq("user_id", data.user.id)
+      .in("order_status", ["pending", "Placed"]).select("id,order_status,status").single();
+    if (error) throw error;
+    return NextResponse.json({ order: updated });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Cancel order failed" }, { status: 500 });
+  }
+}
