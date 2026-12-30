@@ -484,8 +484,8 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 p-3 pb-24 md:p-8">
-      <div className="max-w-5xl mx-auto">
+    <main className="min-h-screen bg-[#f4f7f5] p-3 pb-24 text-slate-800 md:p-6">
+      <div className="mx-auto max-w-[1500px]">
         <BackButton fallback="/" label="Store पर वापस जाएँ" />
 
         {!token && (
@@ -647,29 +647,29 @@ export default function AdminPage() {
 
         {token && (
           <>
-            <header className="bg-white rounded-2xl shadow p-5 flex justify-between items-center gap-3">
+            <header className="relative overflow-hidden rounded-[28px] border border-emerald-100 bg-gradient-to-br from-[#063f32] via-[#08734f] to-[#12a36b] p-6 text-white shadow-xl shadow-emerald-900/10 md:p-8">
               <div>
-                <h1 className="text-2xl font-black text-green-800">
+                <h1 className="text-2xl font-black tracking-tight text-white md:text-3xl">
                   Apna Dukan Admin Dashboard
                 </h1>
-                <p className="text-gray-500">{ADMIN_EMAIL}</p>
-                <a href="/admin/catalog" className="mt-2 inline-block rounded-lg bg-green-700 px-3 py-2 text-sm font-bold text-white">Manage Products, Trending & Banners →</a>
+                <p className="mt-1 text-sm text-emerald-100">{ADMIN_EMAIL} · Store Management Workspace</p>
+                <a href="/admin/catalog" className="mt-4 inline-flex items-center rounded-xl border border-white/20 bg-white/15 px-4 py-2.5 text-sm font-bold text-white backdrop-blur hover:bg-white/25">Manage Products, Trending & Banners →</a>
               </div>
 
               <button
                 onClick={logout}
-                className="bg-red-600 text-white px-5 py-3 rounded-xl font-bold"
+                className="rounded-xl bg-white px-5 py-3 font-bold text-red-700 shadow-sm transition hover:bg-red-50"
               >
                 Logout
               </button>
             </header>
 
-<nav className="sticky top-0 z-30 mt-4 flex gap-2 overflow-x-auto rounded-xl border bg-white/95 p-2 shadow-sm backdrop-blur md:static md:flex-wrap">{[{id:"overview",label:"Overview"},{id:"reports",label:"Reports"},{id:"customers",label:"Customers"},{id:"delivery",label:"Delivery"},{id:"orders",label:"Orders"}].map(item=><a key={item.id} href={"#"+item.id} className="shrink-0 rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-green-100 hover:text-green-800">{item.label}</a>)}</nav>
+<nav className="sticky top-2 z-30 mt-5 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/95 p-2.5 shadow-lg shadow-slate-900/5 backdrop-blur md:static md:flex-wrap">{[{id:"overview",label:"Overview"},{id:"reports",label:"Reports"},{id:"customers",label:"Customers"},{id:"delivery",label:"Delivery"},{id:"orders",label:"Orders"}].map(item=><a key={item.id} href={"#"+item.id} className="shrink-0 rounded-xl bg-slate-50 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800">{item.label}</a>)}</nav>
 
             {error && <p className="mt-5 bg-red-100 text-red-700 p-3 rounded">{error}</p>}
             {message && <p className="mt-5 bg-green-100 text-green-700 p-3 rounded">{message}</p>}
 
-            <section className="mt-6 rounded-2xl bg-white p-5 shadow">
+            <section className="mt-6 rounded-[26px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] md:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h2 className="text-xl font-black">Monthly Business Report</h2><p className="text-sm text-slate-500">Selected month ka order aur payment summary</p></div>
                 <input type="month" value={businessMonth} onChange={e=>setBusinessMonth(e.target.value)} className="rounded-lg border px-3 py-2 font-semibold" aria-label="Select report month" />
@@ -683,15 +683,15 @@ export default function AdminPage() {
               <p className="mt-3 text-xs text-slate-500">Cancelled orders ko valid sales aur paid amount se exclude kiya gaya hai. Yeh report selected month ke sabhi available orders par based hai.</p>
             </section>
 
-            <section id="overview" className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (All Orders)</p><p className="text-2xl font-black">{orders.length}</p></div>
+            <section id="overview" className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+              <div className="rounded-[22px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl"><p className="text-sm text-gray-500">Total Orders (All Orders)</p><p className="text-2xl font-black">{orders.length}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Sales (Loaded Orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Pending Payments</p><p className="text-2xl font-black text-orange-600">{pendingPayments}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Delivered Orders</p><p className="text-2xl font-black">{deliveredOrders}</p></div>
             </section>
 
-            <section id="reports" className="mt-6 bg-white rounded-2xl shadow p-5">
+            <section id="reports" className="mt-6 rounded-[26px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] md:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Complete order history</p></div>
                 <div className="flex flex-wrap gap-2">
