@@ -56,8 +56,15 @@ export async function PATCH(req: NextRequest) {
       }
       updates.delivery_partner_id = body.delivery_partner_id;
     }
-    if (!Object.keys(updates).length) return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
-    const { data, error } = await db.from("orders").update(updates).eq("id", id).select("*").single();
+    if (!Object.keys(updates).length && typeof body.order_status !== "string") {
+      return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
+    }
+    if (Object.keys(updates).length) {
+      const { data, error } = await db.from("orders").update(updates).eq("id", id).select("*").single();
+      if (error) throw error;
+      return NextResponse.json({ order: data });
+    }
+    const { data, error } = await db.from("orders").select("*").eq("id", id).single();
     if (error) throw error;
     return NextResponse.json({ order: data });
   } catch (e) {
