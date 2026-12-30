@@ -65,7 +65,9 @@ export default function CheckoutPage() {
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              saved = Object.fromEntries(Object.entries(parsed).map(([k,v]) => [String(k), Math.max(0, Number(v) || 0)]));
+              saved = Object.fromEntries(Object.entries(parsed)
+                .map(([k, v]) => [String(k), Math.min(99, Math.max(0, Math.floor(Number(v) || 0)))])
+                .filter(([, quantity]) => quantity > 0));
             }
           }
         } catch { localStorage.removeItem("apna-dukan-cart"); }
@@ -97,8 +99,12 @@ export default function CheckoutPage() {
   function changeQuantity(id: string, delta: number) {
     const product = products.find(p => String(p.id) === String(id));
     const next = (Number(cart[id]) || 0) + delta;
-    if (next > 0 && product && next > Number(product.stock)) {
-      setError(`${product.name} का पर्याप्त स्टॉक नहीं है।`);
+    if (next > 99) {
+      setError("एक सामान की अधिकतम मात्रा 99 है।");
+      return;
+    }
+    if (next > 0 && (!product || next > Number(product.stock))) {
+      setError(`${product?.name || "इस सामान"} का पर्याप्त स्टॉक नहीं है।`);
       return;
     }
     const updated = { ...cart };
@@ -236,7 +242,7 @@ export default function CheckoutPage() {
     </section>
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">🧾 Order Summary ({items.reduce((s,i)=>s+i.quantity,0)} items)</h2>
       {!items.length ? <div className="py-8 text-center"><p className="font-semibold text-red-600">Cart में सामान नहीं मिला।</p><p className="mt-1 text-sm text-gray-500">कृपया Shopping पेज पर सामान Add करें।</p><a href="/cart" className="mt-3 inline-block rounded-lg bg-green-700 px-5 py-3 font-bold text-white">Cart खोलें</a></div> :
-      <>{items.map(i=><div key={i.id} className="flex items-center justify-between gap-3 border-b py-3"><div className="flex min-w-0 items-center gap-3">{i.image ? <img src={i.image} alt={i.name} className="h-14 w-14 rounded-lg object-contain"/> : <span className="text-3xl">🛍️</span>}<div><p className="font-bold">{i.name}</p><p className="text-sm text-gray-500">{money(Number(i.price))} × {i.quantity} = {money(i.subtotal)}</p></div></div><div className="flex items-center gap-3 rounded-lg bg-green-700 px-3 py-2 text-white"><button type="button" aria-label="Quantity decrease" onClick={()=>changeQuantity(String(i.id),-1)} className="px-1 font-black">−</button><span className="min-w-4 text-center font-bold">{i.quantity}</span><button type="button" aria-label="Quantity increase" onClick={()=>changeQuantity(String(i.id),1)} className="px-1 font-black">+</button></div></div>)}
+      <>{items.map(i=><div key={i.id} className="flex items-center justify-between gap-3 border-b py-3"><div className="flex min-w-0 items-center gap-3">{i.image ? <img src={i.image} alt={i.name} className="h-14 w-14 rounded-lg object-contain"/> : <span className="text-3xl">🛍️</span>}<div><p className="font-bold">{i.name}</p><p className="text-sm text-gray-500">{money(Number(i.price))} × {i.quantity} = {money(i.subtotal)}</p></div></div><div className="flex items-center gap-3 rounded-lg bg-green-700 px-3 py-2 text-white"><button type="button" aria-label="Quantity decrease" onClick={()=>changeQuantity(String(i.id),-1)} className="px-1 font-black">−</button><span className="min-w-4 text-center font-bold">{i.quantity}</span><button type="button" aria-label="Quantity increase" disabled={i.quantity >= Math.min(99, Number(i.stock))} onClick={()=>changeQuantity(String(i.id),1)} className="px-1 font-black disabled:opacity-40">+</button></div></div>)}
       <div className="mt-4 space-y-2 text-sm"><div className="flex justify-between"><span>MRP Total</span><span>{money(mrpTotal)}</span></div><div className="flex justify-between text-green-700"><span>Discount</span><span>− {money(discount)}</span></div><div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div><div className="flex justify-between"><span>Delivery</span><span>FREE</span></div><div className="flex justify-between border-t pt-3 text-xl font-black"><span>Total Amount</span><span className="text-green-700">{money(total)}</span></div></div></>}
     </section>
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">💳 Payment Method</h2>
