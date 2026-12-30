@@ -116,13 +116,15 @@ export async function GET() {
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
     const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x.data?._system_key !== "gift_offer");
+    // Gift settings are saved by Admin as type="promotion" (not banner).
+    // Read the row even when disabled so the Admin OFF switch is respected.
     const { data: promotionRow, error: promotionError } = await createCatalogReader()
-      .from("catalog_items").select("data,active").eq("type", "banner")
-      .filter("data->>_system_key", "eq", "gift_offer").maybeSingle();
+      .from("catalog_items").select("data,active").eq("type", "promotion")
+      .maybeSingle();
     if (promotionError) throw promotionError;
     const promotion = promotionRow
       ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
-      : { enabled: true, min_order: 500, max_gift_value: 10, gifts: ["Toffee | 2", "Candy | 3", "Small Biscuit Pack | 5", "Mini Chocolate | 10"] };
+      : { enabled: false, min_order: 500, max_gift_value: 10, gifts: [] };
 
     return Response.json({
       products: mergeById(sheetProducts, adminProducts),
@@ -133,7 +135,7 @@ export async function GET() {
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     }, {
       headers: {
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        "Cache-Control": "no-store, max-age=0",
       },
     });
   } catch (error) {
