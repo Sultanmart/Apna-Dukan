@@ -135,7 +135,7 @@ export default function CartPage() {
     "₹" + value.toLocaleString("en-IN");
 
   return (
-    <main className="min-h-screen bg-gray-50 p-3 sm:p-5 pb-24">
+    <main className="min-h-screen bg-gray-50 p-3 pb-40 sm:p-5 sm:pb-40">
       <BackButton fallback="/" />
       <div className="mx-auto max-w-4xl">
 
@@ -337,7 +337,7 @@ export default function CartPage() {
               {/* CHECKOUT */}
               <a
                 href="/checkout"
-                className="mt-5 block w-full rounded-xl bg-green-700 p-4 text-center font-black text-white hover:bg-green-800"
+                className="fixed bottom-[calc(68px+env(safe-area-inset-bottom))] left-3 right-3 z-40 mx-auto block max-w-4xl rounded-xl bg-green-700 p-4 text-center font-black text-white shadow-xl hover:bg-green-800 md:static md:mt-5 md:max-w-none md:shadow-none"
               >
                 आगे बढ़ें – {money(total)} →
               </a>
