@@ -123,28 +123,48 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const updates: Record<string, string> = {};
     if (allowedStatuses.includes(newStatus)) {
-      updates.order_status = newStatus;
-      updates.status = newStatus;
+      const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc(
+        "set_order_status_with_inventory",
+        { p_order_id: String(orderId), p_new_status: newStatus }
+      );
+      if (inventoryError) {
+        return NextResponse.json({ error: inventoryError.message }, { status: 500 });
+      }
+      if (inventoryResult?.error) {
+        return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
+      }
     }
+
+    const updates: Record<string, string> = {};
     if (["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase())) {
       updates.payment_status = String(newPaymentStatus).toLowerCase();
     }
 
-    const { data: updatedOrder, error: updateError } = await supabaseAdmin
-      .from("orders")
-      .update(updates)
-      .eq("id", orderId)
-      .eq("delivery_partner_id", partner.id)
-      .select("*")
-      .single();
-
-    if (updateError) {
-      return NextResponse.json(
-        { error: updateError.message },
-        { status: 500 }
-      );
+    let updatedOrder: any = null;
+    if (Object.keys(updates).length) {
+      const { data, error: updateError } = await supabaseAdmin
+        .from("orders")
+        .update(updates)
+        .eq("id", orderId)
+        .eq("delivery_partner_id", partner.id)
+        .select("*")
+        .single();
+      if (updateError) {
+        return NextResponse.json({ error: updateError.message }, { status: 500 });
+      }
+      updatedOrder = data;
+    } else {
+      const { data, error: readError } = await supabaseAdmin
+        .from("orders")
+        .select("*")
+        .eq("id", orderId)
+        .eq("delivery_partner_id", partner.id)
+        .single();
+      if (readError) {
+        return NextResponse.json({ error: readError.message }, { status: 500 });
+      }
+      updatedOrder = data;
     }
 
     return NextResponse.json({
