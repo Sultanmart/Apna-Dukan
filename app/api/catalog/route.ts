@@ -116,11 +116,13 @@ export async function GET() {
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
     const adminBanners = managedRecords.filter((x: any) => x.type === "banner");
+    const promotion = managedRecords.find((x: any) => x.type === "promotion")?.data || null;
 
     return Response.json({
       products: mergeById(sheetProducts, adminProducts),
       categories: mergeById(sheetCategories, adminCategories),
       banners: mergeById(sheetBanners, adminBanners),
+      promotion,
       source: { googleSheet: records.length > 0, adminCatalog: true },
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     }, {
