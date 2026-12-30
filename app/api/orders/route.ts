@@ -107,6 +107,30 @@ export async function POST(req: NextRequest) {
       safeItems.push({ product_id: requestedId, name: String(product.name || "Product"), category: String(product.category || ""),
         image: String(product.image || ""), price, mrp, quantity: qty, subtotal: line });
     }
+    let freeGift: { name: string; value: number } | null = null;
+    const { data: promotionRows, error: promotionError } = await db
+      .from("catalog_items").select("data,active").eq("type", "promotion").eq("active", true).limit(1);
+    if (promotionError) throw promotionError;
+    const promotion = promotionRows?.[0]?.data;
+    const threshold = Number(promotion?.min_order ?? 500);
+    const maxGiftValue = Number(promotion?.max_gift_value ?? 10);
+    if (promotion?.enabled === true && Number.isFinite(threshold) && threshold >= 0 &&
+        Number.isFinite(maxGiftValue) && maxGiftValue >= 0 && subtotal >= threshold &&
+        Array.isArray(promotion.gifts)) {
+      const eligibleGifts = promotion.gifts.map((entry: any) => {
+        const [giftName, rawValue] = String(entry).split("|");
+        return { name: String(giftName || "").trim(), value: Number(rawValue) };
+      }).filter((gift: { name: string; value: number }) =>
+        gift.name && Number.isFinite(gift.value) && gift.value >= 0 && gift.value <= maxGiftValue
+      );
+      if (eligibleGifts.length) {
+        freeGift = eligibleGifts[Math.floor(Math.random() * eligibleGifts.length)];
+        safeItems.push({
+          product_id: "free-gift", name: freeGift.name + " (FREE GIFT)", category: "Free Gift",
+          image: "", price: 0, mrp: freeGift.value, quantity: 1, subtotal: 0, is_free_gift: true,
+        });
+      }
+    }
     const latitude = body.latitude === null || body.latitude === undefined ? null : Number(body.latitude);
     const longitude = body.longitude === null || body.longitude === undefined ? null : Number(body.longitude);
     const hasCoordinates = latitude !== null && longitude !== null &&
@@ -122,7 +146,7 @@ export async function POST(req: NextRequest) {
       status: "pending", order_status: "pending",
     }).select("id").single();
     if (error) throw error;
-    return NextResponse.json({ order }, { status: 201 });
+    return NextResponse.json({ order: { ...order, free_gift: freeGift } }, { status: 201 });
   } catch (error) {
     console.error("Create order error:", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Order create failed" }, { status: 500 });
