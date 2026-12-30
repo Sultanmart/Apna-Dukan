@@ -109,9 +109,12 @@ export async function POST(req: NextRequest) {
     }
     let freeGift: { name: string; value: number } | null = null;
     const { data: promotionRows, error: promotionError } = await db
-      .from("catalog_items").select("data,active").eq("type", "promotion").eq("active", true).limit(1);
+      .from("catalog_items").select("data,active").eq("type", "promotion").limit(1);
     if (promotionError) throw promotionError;
-    const promotion = promotionRows?.[0]?.data;
+    const promotionRow = promotionRows?.[0];
+    const promotion = promotionRow
+      ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
+      : { enabled: true, min_order: 500, max_gift_value: 10, gifts: ["Toffee | 2", "Candy | 3", "Small Biscuit Pack | 5", "Mini Chocolate | 10"] };
     const threshold = Number(promotion?.min_order ?? 500);
     const maxGiftValue = Number(promotion?.max_gift_value ?? 10);
     if (promotion?.enabled === true && Number.isFinite(threshold) && threshold >= 0 &&
