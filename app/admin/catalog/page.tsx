@@ -41,7 +41,7 @@ export default function CatalogAdminPage() {
 
  async function request(method:string,body?:any,id?:string) {
   const response=await fetch("/api/admin/catalog"+(id?"?id="+encodeURIComponent(id):""),{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},...(body?{body:JSON.stringify(body)}:{})});
-  const result=await response.json(); if(!response.ok) throw new Error(result.error||"Request failed"); return result;
+  const result=await response.json(); if(!response.ok) throw new Error([result.error||"Request failed",result.code?`Code: ${result.code}`:"",result.details?`Details: ${result.details}`:"",result.hint?`Hint: ${result.hint}`:""].filter(Boolean).join(" · ")); return result;
  }
  async function load(t=token) {
   const r=await fetch("/api/admin/catalog",{headers:{Authorization:"Bearer "+t},cache:"no-store"});
