@@ -23,6 +23,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -40,6 +41,21 @@ export default function OrdersPage() {
     })();
     return () => { alive = false; };
   }, []);
+
+  async function cancelOrder(o: Order) {
+    if (!window.confirm("Kya aap is order ko cancel karna chahte hain?")) return;
+    setCancelling(o.id); setError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Login session expire ho gayi. Dobara login karein.");
+      const response = await fetch("/api/my-orders", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ orderId: o.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Order cancel nahi hua.");
+      setOrders(current => current.map(item => item.id === o.id ? { ...item, order_status: "Cancelled", status: "Cancelled" } : item));
+    } catch (e) { setError(e instanceof Error ? e.message : "Order cancel nahi hua."); }
+    finally { setCancelling(null); }
+  }
 
   function shareBill(o: Order) {
     const lines = (o.items || []).map(i => `${i.name} x ${i.quantity} = ${money(i.subtotal)}`).join("\n");
@@ -63,6 +79,7 @@ export default function OrdersPage() {
         <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm"><span>Payment: <b>{o.payment_method || "—"}</b></span><span className={norm(o.payment_status)==="paid" ? "font-bold text-green-700" : "font-bold text-orange-600"}>{o.payment_status || "Pending"}</span></div>
         <button onClick={() => setExpanded(expanded === o.id ? null : o.id)} className="mt-4 w-full rounded-lg border p-3 text-left font-bold">{expanded === o.id ? "Hide Order Details ▲" : "View Items & Bill Details ▼"}</button>
         {expanded === o.id && <div className="mt-3 rounded-xl border p-3"><b>Ordered Items</b>{(o.items || []).map((i,n)=><div key={n} className="flex justify-between gap-3 border-b py-2 text-sm"><span>{i.name} × {i.quantity}</span><b>{money(i.subtotal)}</b></div>)}<div className="flex justify-between pt-3 font-black"><span>Total Amount</span><span>{money(total)}</span></div><button onClick={() => shareBill(o)} className="mt-3 w-full rounded-lg bg-green-700 p-3 font-bold text-white">Share Bill on WhatsApp</button></div>}
+        {["pending","placed"].includes(norm(status)) && <button disabled={cancelling===o.id} onClick={()=>cancelOrder(o)} className="mt-3 mr-3 rounded-lg border border-red-200 px-4 py-2 text-sm font-bold text-red-600 disabled:opacity-50">{cancelling===o.id ? "Cancelling..." : "Cancel Order"}</button>}
         {o.maps_link && <a href={o.maps_link} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-bold text-blue-700 underline">View Delivery Location</a>}
       </article>;
     })}
