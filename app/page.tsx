@@ -61,6 +61,7 @@ export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CatalogItem[]>([]);
   const [banners, setBanners] = useState<CatalogItem[]>([]);
+  const [promotion, setPromotion] = useState<any>(null);
 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
@@ -75,6 +76,9 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bannerIndex, setBannerIndex] = useState(0);
+
+  useEffect(() => { const savedLanguage=localStorage.getItem("apna-dukan-language"); if(savedLanguage==="hi"||savedLanguage==="en"||savedLanguage==="hinglish") setLanguage(savedLanguage); }, []);
+  const labels = ({hi:{search:"सामान खोजें...",categories:"श्रेणियाँ",all:"सभी सामान",offer:"मुफ्त उपहार पाएं",cart:"आगे बढ़ें",out:"स्टॉक खत्म",add:"जोड़ें +"},en:{search:"Search products...",categories:"Categories",all:"All products",offer:"Get a free gift",cart:"Continue",out:"Out of stock",add:"ADD +"},hinglish:{search:"Samaan search karein...",categories:"Categories",all:"Saara samaan",offer:"Free gift paayein",cart:"Aage badhein",out:"Stock khatam",add:"ADD +"}} as any)[language];
 
   // Load saved cart
   useEffect(() => {
@@ -123,6 +127,7 @@ export default function Home() {
             (b: CatalogItem) => isTrue(b.active)
           )
         );
+        setPromotion(data.promotion || null);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -325,7 +330,7 @@ export default function Home() {
         }`}>
           {stock > 0
             ? `Stock: ${stock} ${product.unit || "piece"} available`
-            : "Out of Stock"}
+            : labels.out}
         </p>
 
         <div className="mt-3">
@@ -353,7 +358,7 @@ export default function Home() {
               onClick={() => addToCart(product)}
               className="w-full rounded-lg border border-green-700 py-2 font-bold text-green-700 hover:bg-green-700 hover:text-white"
             >
-              ADD +
+              {labels.add}
             </button>
           )}
         </div>
@@ -387,14 +392,7 @@ export default function Home() {
 
           <div className="flex items-center gap-2">
 
-            <button
-              onClick={() =>
-                setLanguage(language === "hi" ? "en" : "hi")
-              }
-              className="rounded-lg border px-2 py-2 text-xs font-bold sm:px-3"
-            >
-              {language === "hi" ? "English" : "हिन्दी"}
-            </button>
+            <select aria-label="Choose language" value={language} onChange={(e) => { setLanguage(e.target.value); localStorage.setItem("apna-dukan-language",e.target.value); }} className="max-w-28 rounded-lg border bg-white px-2 py-2 text-xs font-bold"><option value="hi">हिन्दी</option><option value="en">English</option><option value="hinglish">Hinglish</option></select>
 
             {user ? (
               <a
@@ -436,9 +434,7 @@ export default function Home() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
-              language === "hi"
-                ? "🔍 सामान खोजें..."
-                : "🔍 Search products..."
+              "🔍 " + labels.search
             }
             className="mt-4 w-full rounded-xl border bg-white px-4 py-3 outline-none focus:border-green-600"
           />
@@ -516,7 +512,7 @@ export default function Home() {
         <section id="categories" className="pt-8 scroll-mt-24">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-black">
-              Categories
+              {labels.categories}
             </h2>
 
             <button
@@ -564,6 +560,8 @@ export default function Home() {
           </div>
         </section>
 
+        {promotion?.enabled && <section className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 shadow-sm"><p className="font-black text-lg">🎁 {labels.offer}</p><p className="mt-1 text-sm">{language==="hi"?"₹"+(promotion.min_order??500)+" का ऑर्डर करें और ₹"+(promotion.max_gift_value??10)+" तक का रैंडम गिफ्ट पाएं":language==="en"?"Order for ₹"+(promotion.min_order??500)+" or more and get a random gift worth up to ₹"+(promotion.max_gift_value??10):"₹"+(promotion.min_order??500)+" ka order karein aur ₹"+(promotion.max_gift_value??10)+" tak ka random gift paayein"}</p></section>}
+
         {/* TRENDING PRODUCTS */}
         {!search && !selectedCategory && trendingProducts.length > 0 && (
           <section className="pt-7">
@@ -586,7 +584,7 @@ export default function Home() {
         <section id="products" className="py-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl font-black">
-              {selectedCategory || "All Products"}
+              {selectedCategory || labels.all}
             </h2>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -669,7 +667,7 @@ export default function Home() {
               href="/cart"
               className="rounded-xl bg-yellow-400 px-5 py-3 font-black text-green-950"
             >
-              आगे बढ़ें →
+              {labels.cart} →
             </a>
 
           </div>
