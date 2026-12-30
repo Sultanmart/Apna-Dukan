@@ -1,5 +1,7 @@
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -218,6 +220,7 @@ export default function CheckoutPage() {
   );
 
   return <main className="min-h-screen bg-gray-50 p-4 pb-10"><div className="mx-auto max-w-3xl">
+    <BackButton fallback="/cart" label="Cart पर वापस जाएँ" />
     <header className="flex items-center justify-between"><h1 className="text-2xl font-black text-green-700">🛒 Apna Dukan — Checkout</h1><a href="/cart" className="font-bold text-green-700">← Cart</a></header>
     {error && <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
     <section className="mt-5 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-lg font-black">👤 Customer Details</h2>
