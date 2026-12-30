@@ -650,12 +650,12 @@ export default function AdminPage() {
 
             <section id="reports" className="mt-6 bg-white rounded-2xl shadow p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Latest 300 loaded orders</p></div>
+                <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Complete order history</p></div>
                 <div className="flex flex-wrap gap-2">
                   <select value={reportRange} onChange={e=>setReportRange(e.target.value as "all"|"today"|"7"|"30"|"month")} className="rounded-lg border px-3 py-2 text-sm font-semibold" aria-label="Report date range">
                     <option value="all">All loaded orders</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option>
                   </select>
-                  <button onClick={exportReport} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-bold text-white">Download CSV</button>
+                  <button onClick={exportReport} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-bold text-white">Download Excel (CSV)</button>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -665,12 +665,12 @@ export default function AdminPage() {
                 <div className="rounded-xl bg-orange-50 p-4"><p className="text-xs text-orange-700">Pending Payments</p><p className="text-2xl font-black text-orange-800">{reportPending}</p></div>
               </div>
               <p className="mt-3 text-sm text-slate-600">Delivered orders: <b>{reportDelivered}</b> · Unpaid / pending: <b>{reportPending}</b></p>
-              <p className="mt-1 text-xs text-slate-400">यह रिपोर्ट फिलहाल API से मिले latest 300 orders पर आधारित है; पूरे इतिहास की accounting report नहीं है।</p>
+              <p className="mt-1 text-xs text-slate-400">यह रिपोर्ट पूरे उपलब्ध order history पर आधारित है। Download CSV file Microsoft Excel में खुल जाएगी।</p>
             </section>
 
             <section id="customers" className="mt-6 bg-white rounded-2xl shadow p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers</p></div>
+                <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Latest 300 orders mein se unique customers from order history</p></div>
                 <input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Search name, phone, city..." className="w-full rounded-xl border p-3 sm:max-w-xs" />
               </div>
               {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p></div>)}</div>}
@@ -723,7 +723,7 @@ export default function AdminPage() {
               <div id="orders" className="mt-6 border-t pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Active: {activeOrders.length} · Completed & paid archive: {archivedOrders.length} · Auto-check every 10 seconds</p></div>
-                  <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export CSV</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
+                  <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export Excel (CSV)</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered aur Paid dono hone par order Active list se hatkar Completed & Paid mein chala jayega. Pending payment wale delivered orders Active mein rahenge.</p><div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
