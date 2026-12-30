@@ -30,6 +30,7 @@ export default function CatalogAdminPage() {
  const [error,setError]=useState("");
  const [message,setMessage]=useState("");
  const [sidebar,setSidebar]=useState(true);
+ const [importBusy,setImportBusy]=useState(false);
 
  async function request(method:string,body?:any,id?:string) {
   const response=await fetch("/api/admin/catalog"+(id?"?id="+encodeURIComponent(id):""),{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},...(body?{body:JSON.stringify(body)}:{})});
@@ -58,6 +59,35 @@ export default function CatalogAdminPage() {
   return false;
  }),[items,view,query]);
  const money=(n:any)=>"₹"+Number(n||0).toLocaleString("en-IN");
+ function csvRows(source:string):string[][] {
+  const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
+  for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'&&quoted&&source[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&source[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
+  row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows;
+ }
+ function exportProducts(){
+  const headers=["name","type","category","price","mrp","stock","unit","image","description","sku","active","trending","sort","discount","low_stock_limit","barcode"];
+  const rows=products.map(p=>headers.map(h=>h==="type"?"product":h==="sort"?p.sort:h==="active"?p.active:h==="trending"?Boolean(p.data.trending):p.data[h]??""));
+  const csv=[headers,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+  const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="apna-dukan-products.csv";a.click();URL.revokeObjectURL(url);
+ }
+ async function importProducts(file:File){
+  setImportBusy(true);setError("");setMessage("");
+  try{
+   const rows=csvRows(await file.text());if(rows.length<2)throw new Error("CSV mein header aur kam se kam ek product row honi chahiye.");
+   const headers=rows[0].map(h=>h.trim().toLowerCase());if(!headers.includes("name"))throw new Error("CSV mein 'name' column zaroori hai.");
+   const records=rows.slice(1).filter(r=>r.some(Boolean));if(records.length>500)throw new Error("Ek baar mein maximum 500 products import kar sakte hain.");
+   let imported=0;const failures:string[]=[];
+   for(let i=0;i<records.length;i++){
+    const row=Object.fromEntries(headers.map((h,j)=>[h,rowValue(records[i][j]??"")]));
+    const payload={...empty,...row,type:"product",name:String(row.name||"").trim(),price:Number(row.price||0),mrp:Number(row.mrp||0),stock:Number(row.stock||0),discount:Number(row.discount||0),sort:Number(row.sort||999),low_stock_limit:Number(row.low_stock_limit||5),active:row.active===undefined?true:!["false","0","no","hidden"].includes(String(row.active).toLowerCase()),trending:["true","1","yes"].includes(String(row.trending||"").toLowerCase())};
+    if(!payload.name||![payload.price,payload.mrp,payload.stock,payload.discount,payload.sort,payload.low_stock_limit].every(Number.isFinite)||payload.price<0||payload.mrp<0||payload.stock<0){failures.push("Row "+(i+2)+": invalid name/number");continue;}
+    try{await request("POST",payload);imported++;}catch(e:any){failures.push("Row "+(i+2)+": "+(e.message||"failed"));}
+   }
+   await load();setMessage(imported+" product(s) import ho gaye."+(failures.length?" "+failures.length+" row(s) skip hue: "+failures.slice(0,3).join(" | "):""));
+  }catch(e:any){setError(e.message||"CSV import failed");}finally{setImportBusy(false);}
+ }
+ function rowValue(value:string){return value.trim();}
+
  return <main className="min-h-screen bg-slate-100 text-slate-900">
   <div className="flex min-h-screen">
    <aside className={(sidebar?"w-64":"w-16")+" shrink-0 bg-slate-950 text-white transition-all duration-200"}>
@@ -71,11 +101,13 @@ export default function CatalogAdminPage() {
     <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-green-700">Admin Control Center</p><h1 className="text-2xl font-black md:text-3xl">{nav.find(n=>n.key===view)?.label||"Dashboard"}</h1><p className="text-sm text-slate-500">Products, stock, trending, categories aur homepage slides manage karein.</p></div><button onClick={()=>load()} className="rounded-xl border bg-white px-4 py-2 font-bold">↻ Refresh</button></header>
     {error&&<p className="mt-4 rounded-xl bg-red-100 p-3 text-red-700">{error}</p>}{message&&<p className="mt-4 rounded-xl bg-green-100 p-3 text-green-800">{message}</p>}
     {view==="overview"&&<><div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">{[{t:"Total Products",v:counts.products,c:"products"},{t:"Trending",v:counts.trending,c:"trending"},{t:"Out of Stock",v:counts.out,c:"out"},{t:"Low Stock",v:counts.low,c:"low"}].map(k=><button key={k.c} onClick={()=>setView(k.c)} className="rounded-2xl bg-white p-5 text-left shadow-sm hover:shadow"><p className="text-sm text-slate-500">{k.t}</p><p className="mt-2 text-3xl font-black">{k.v}</p><p className="mt-2 text-xs font-bold text-green-700">Manage →</p></button>)}</div><div className="mt-6 grid gap-4 md:grid-cols-2"><button onClick={()=>{setView("products");setEditing(null);setForm(empty);}} className="rounded-2xl bg-green-700 p-6 text-left font-black text-white"><span className="text-2xl">＋</span><p className="mt-2 text-xl">Add / Manage Products</p><p className="mt-1 text-sm font-normal text-green-100">Price, unit, stock, trending, status aur details</p></button><button onClick={()=>setView("banners")} className="rounded-2xl bg-slate-900 p-6 text-left font-black text-white"><span className="text-2xl">▧</span><p className="mt-2 text-xl">Homepage Banners & Slider</p><p className="mt-1 text-sm font-normal text-slate-300">Slides add, edit, activate aur order set karein</p></button></div></>}
+    {view==="products"&&<section className="mt-6 rounded-2xl border border-green-100 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-black">Bulk Product Manager</h2><p className="mt-1 text-sm text-slate-500">CSV se products import karein ya current products export karein.</p></div><button onClick={exportProducts} disabled={!products.length} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-40">↓ Export {products.length} Products</button></div><label className="mt-4 flex cursor-pointer flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-dashed border-green-200 bg-green-50 p-5 text-center font-bold text-green-800">{importBusy?"Importing products...":"↑ Choose Product CSV to Import"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importBusy} onChange={e=>{const file=e.target.files?.[0];if(file)void importProducts(file);e.currentTarget.value="";}}/></label><p className="mt-2 text-xs text-slate-500">Required column: name. Optional: category, price, mrp, stock, unit, image, description, sku, active, trending, sort, discount, low_stock_limit, barcode. Maximum 500 rows per import. Existing products are not overwritten; CSV rows create new products.</p></section>}
     {["products","categories","banners"].includes(view)&&<section className="mt-6 rounded-2xl bg-white p-5 shadow-sm"><h2 className="text-xl font-black">{editing?"Edit Item":"Add New "+(view==="products"?"Product":view==="categories"?"Category":"Banner Slide")}</h2><form onSubmit={save} className="mt-4 grid gap-3 md:grid-cols-2">
       {view==="products"?<input type="hidden" value="product"/>:<select className="rounded-xl border p-3" value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value={view==="categories"?"category":"banner"}>{view==="categories"?"Category":"Banner Slide"}</option></select>}
       <input className="rounded-xl border p-3" placeholder={view==="banners"?"Slide Heading":view==="categories"?"Category Name":"Product Name"} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/>
       {view==="products"&&<><input className="rounded-xl border p-3" placeholder="Category Name" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/><input className="rounded-xl border p-3" placeholder="SKU / Item Code" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="Selling Price (₹)" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="MRP (₹)" value={form.mrp} onChange={e=>setForm({...form,mrp:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Stock Quantity" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/><select className="rounded-xl border p-3" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}>{units.map(u=><option key={u} value={u}>{u}</option>)}</select><input className="rounded-xl border p-3" type="number" min="0" placeholder="Low Stock Alert Limit" value={form.low_stock_limit} onChange={e=>setForm({...form,low_stock_limit:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" max="100" placeholder="Discount %" value={form.discount} onChange={e=>setForm({...form,discount:e.target.value})}/><input className="rounded-xl border p-3" placeholder="Barcode (optional)" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})}/></>}
       <input className="rounded-xl border p-3 md:col-span-2" placeholder="Image URL (https://...)" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/>
+      {form.image&&<div className="md:col-span-2"><p className="mb-2 text-xs font-bold text-slate-500">IMAGE PREVIEW</p><img src={form.image} alt="Product preview" className="h-32 w-32 rounded-xl border bg-slate-50 object-contain" onError={e=>{e.currentTarget.style.display="none";}} onLoad={e=>{e.currentTarget.style.display="block";}}/></div>}
       <textarea className="rounded-xl border p-3 md:col-span-2" placeholder="Description / Details" rows={3} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
       {view==="banners"&&<input className="rounded-xl border p-3 md:col-span-2" placeholder="Slide click link (e.g. /)" value={form.link} onChange={e=>setForm({...form,link:e.target.value})}/>}
       <input className="rounded-xl border p-3" type="number" placeholder="Display Order (small number appears first)" value={form.sort} onChange={e=>setForm({...form,sort:e.target.value})}/>
