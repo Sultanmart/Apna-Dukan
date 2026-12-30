@@ -711,15 +711,15 @@ export default function AdminPage() {
               <p className="mt-1 text-xs text-slate-400">यह रिपोर्ट पूरे उपलब्ध order history पर आधारित है। Download CSV file Microsoft Excel में खुल जाएगी।</p>
             </section>
 
-            <section id="customers" className="mt-6 bg-white rounded-2xl shadow p-5">
+            <section id="customers" className="mt-6 rounded-[26px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] md:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div><h2 className="text-xl font-black">Customer Directory ({filteredCustomers.length}/{customers.length})</h2><p className="text-sm text-gray-500">Har customer ke total orders, lifetime spend aur last order ki details</p></div>
-                <input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Search name, phone, city..." className="w-full rounded-xl border p-3 sm:max-w-xs" />
+                <input value={customerQuery} onChange={e=>setCustomerQuery(e.target.value)} placeholder="Search name, phone, city..." className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 sm:max-w-xs" />
               </div>
-              {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p><div className="mt-2 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-full bg-blue-50 px-3 py-1 text-blue-800">{customer.order_count} Orders</span><span className="rounded-full bg-green-50 px-3 py-1 text-green-800">Lifetime Spend: ₹{customer.lifetime_spend.toFixed(2)}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">Last Order: {new Date(customer.last_order_at).toLocaleDateString("en-IN")}</span>{customer.order_count > 1 && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">Repeat Customer</span>}</div></div>)}</div>}
+              {filteredCustomers.length === 0 ? <p className="py-5 text-gray-500">Koi customer match nahi mila.</p> : <div className="mt-4 space-y-3">{filteredCustomers.map((customer:any) => <div key={customer.phone || customer.customer_name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/10"><div className="flex flex-wrap justify-between gap-2"><b>{customer.customer_name || "Customer"}</b><a className="font-bold text-green-700" href={customer.phone ? "tel:"+customer.phone : "#"}>{customer.phone || "No phone"}</a></div><p className="mt-1 text-sm text-gray-600">{customer.address}, {customer.city} - {customer.pincode}</p><div className="mt-2 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-full bg-blue-50 px-3 py-1 text-blue-800">{customer.order_count} Orders</span><span className="rounded-full bg-green-50 px-3 py-1 text-green-800">Lifetime Spend: ₹{customer.lifetime_spend.toFixed(2)}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">Last Order: {new Date(customer.last_order_at).toLocaleDateString("en-IN")}</span>{customer.order_count > 1 && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">Repeat Customer</span>}</div></div>)}</div>}
             </section>
 
-            <section id="delivery" className="mt-6 bg-white rounded-2xl shadow p-5">
+            <section id="delivery" className="mt-6 rounded-[26px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] md:p-7">
               <h2 className="text-xl font-black mb-4">+ Add Delivery Partner</h2>
 
               <form onSubmit={addPartner} className="grid gap-3 md:grid-cols-2">
@@ -727,7 +727,7 @@ export default function AdminPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Delivery Partner Name"
-                  className="border rounded-xl p-3"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   required
                 />
 
@@ -735,7 +735,7 @@ export default function AdminPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                   placeholder="10 Digit Mobile Number"
-                  className="border rounded-xl p-3"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   required
                 />
 
@@ -744,47 +744,47 @@ export default function AdminPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Login Password (8 characters minimum)"
-                  className="border rounded-xl p-3"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   minLength={8}
                   required
                 />
 
                 <button
                   disabled={saving}
-                  className="bg-green-700 text-white rounded-xl p-3 font-bold"
+                  className="rounded-xl bg-gradient-to-r from-emerald-700 to-green-600 p-3 font-bold text-white shadow-md shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50"
                 >
                   {saving ? "Adding..." : "Add Delivery Partner"}
                 </button>
               </form>
             </section>
 
-            <section className="mt-6 bg-white rounded-2xl shadow p-5">
+            <section className="mt-6 rounded-[26px] border border-slate-100 bg-white p-5 shadow-lg shadow-slate-900/[0.04] md:p-7">
               <h2 className="text-xl font-black">
                 Delivery Partners ({partners.length})
               </h2>
 
-              <div id="orders" className="mt-6 border-t pt-5">
+              <div id="orders" className="mt-6 border-t border-slate-100 pt-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Active: {activeOrders.length} · Completed & paid: {archivedOrders.length} · Cancelled: {cancelledOrders.length} · Auto-check every 10 seconds</p></div>
                   <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export Excel (CSV)</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button><button onClick={()=>setOrderView("cancelled")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="cancelled"?"bg-red-700 text-white":"border bg-white"}`}>Cancelled ({cancelledOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered + Paid orders Completed & Paid mein aur Cancelled orders Cancelled section mein chale jayenge. Dono Active list se hatkar record mein safe rahenge.</p><div className="mt-3 grid gap-2 sm:grid-cols-3">
-                  <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
-                  <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All order statuses</option>{["pending","Accepted","Picked Up","Out for Delivery","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
-                  <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All payment statuses</option><option value="pending">Payment pending</option><option value="paid">Paid</option><option value="failed">Failed</option></select>
+                <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button><button onClick={()=>setOrderView("cancelled")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="cancelled"?"bg-red-700 text-white":"border bg-white"}`}>Cancelled ({cancelledOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered + Paid orders Completed & Paid mein aur Cancelled orders Cancelled section mein chale jayenge. Dono Active list se hatkar record mein safe rahenge.</p><div className="mt-4 grid gap-3 rounded-2xl bg-slate-50 p-3 sm:grid-cols-3">
+                  <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 sm:col-span-1"/>
+                  <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"><option value="all">All order statuses</option>{["pending","Accepted","Picked Up","Out for Delivery","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
+                  <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"><option value="all">All payment statuses</option><option value="pending">Payment pending</option><option value="paid">Paid</option><option value="failed">Failed</option></select>
                 </div>
-                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">{orderView==="archived"?"Abhi koi Delivered + Paid order archive mein nahi hai.":orderView==="cancelled"?"Abhi koi cancelled order nahi hai.":"Koi active order nahi hai."}</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
+                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">{orderView==="archived"?"Abhi koi Delivered + Paid order archive mein nahi hai.":orderView==="cancelled"?"Abhi koi cancelled order nahi hai.":"Koi active order nahi hai."}</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-md shadow-slate-900/[0.04] transition hover:shadow-lg">
                   <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-gray-500">ORDER · {new Date(order.created_at).toLocaleString("en-IN")}</p><b>AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()}</b></div><b className="text-lg text-green-800">₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b></div>
                   <p className="mt-2 font-bold">{order.customer_name} · {order.phone}</p><p className="text-sm text-gray-600">{order.address}, {order.city} - {order.pincode}</p>
-                  <div className="mt-3 rounded-lg bg-slate-50 p-3">{(order.items||[]).map((item:any,i:number)=><div key={i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><b>₹{Number(item.subtotal||0).toLocaleString("en-IN")}</b></div>)}</div>
+                  <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-4">{(order.items||[]).map((item:any,i:number)=><div key={i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><b>₹{Number(item.subtotal||0).toLocaleString("en-IN")}</b></div>)}</div>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm"><span className={`rounded-full px-3 py-1 font-bold ${String(order.order_status).toLowerCase()==="delivered"?"bg-green-100 text-green-800":String(order.order_status).toLowerCase()==="cancelled"?"bg-red-100 text-red-800":"bg-blue-100 text-blue-800"}`}>Order: {order.order_status || "Pending"}</span><span className={`rounded-full px-3 py-1 font-bold ${String(order.payment_status).toLowerCase()==="paid"?"bg-green-100 text-green-800":"bg-orange-100 text-orange-800"}`}>Payment: {String(order.payment_status || "pending").toLowerCase()==="paid"?"PAID ✓":"PAYMENT DUE"} · {order.payment_method || "—"}</span></div>
-                  <select value={order.delivery_partner_id||""} disabled={orderBusy===order.id} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-3 w-full rounded-lg border bg-white p-2 text-sm"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
-                  <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id || order.order_status===s || order.order_status==="Cancelled"} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{orderBusy===order.id?"Saving...":s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Mark Payment Paid</button>}{!["Delivered","Cancelled"].includes(order.order_status)&&<button disabled={orderBusy===order.id} onClick={()=>{if(window.confirm("Is order ko cancel karna hai?"))updateOrder(order.id,{order_status:"Cancelled"});}} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-40">Cancel Order</button>}</div>
+                  <select value={order.delivery_partner_id||""} disabled={orderBusy===order.id} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
+                  <div className="mt-3 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id || order.order_status===s || order.order_status==="Cancelled"} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{orderBusy===order.id?"Saving...":s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Mark Payment Paid</button>}{!["Delivered","Cancelled"].includes(order.order_status)&&<button disabled={orderBusy===order.id} onClick={()=>{if(window.confirm("Is order ko cancel karna hai?"))updateOrder(order.id,{order_status:"Cancelled"});}} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-40">Cancel Order</button>}</div>
                 </article>)}
               </div>
 
               {partners.map((partner) => (
-                <div key={partner.id} className="border rounded-xl p-4 mt-4">
+                <div key={partner.id} className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
                   <div className="flex justify-between flex-wrap gap-2">
                     <div>
                       <h3 className="font-bold">{partner.name}</h3>
