@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -406,6 +408,7 @@ export default function AdminPage() {
   return (
     <main className="min-h-screen bg-slate-100 p-3 pb-24 md:p-8">
       <div className="max-w-5xl mx-auto">
+        <BackButton fallback="/" label="Store पर वापस जाएँ" />
 
         {!token && (
           <div className="max-w-md mx-auto mt-10 bg-white rounded-2xl shadow p-6">
