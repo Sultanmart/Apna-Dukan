@@ -22,6 +22,8 @@ type Product = {
   trending: string;
   sort: string;
   link: string;
+  name_hi?: string; name_en?: string; name_hinglish?: string;
+  category_hi?: string; category_en?: string; category_hinglish?: string;
 };
 
 type CatalogItem = {
@@ -33,6 +35,7 @@ type CatalogItem = {
   active?: string;
   sort?: string;
   link?: string;
+  name_hi?: string; name_en?: string; name_hinglish?: string;
 };
 
 const emojiMap: Record<string, string> = {
@@ -78,6 +81,7 @@ export default function Home() {
   const [bannerIndex, setBannerIndex] = useState(0);
 
   useEffect(() => { const savedLanguage=localStorage.getItem("apna-dukan-language"); if(savedLanguage==="hi"||savedLanguage==="en"||savedLanguage==="hinglish") setLanguage(savedLanguage); }, []);
+  const localized = (item:any, field:string, fallback:string) => item?.[field+"_"+language] || fallback;
   const labels = ({hi:{search:"सामान खोजें...",categories:"श्रेणियाँ",all:"सभी सामान",offer:"मुफ्त उपहार पाएं",cart:"आगे बढ़ें",out:"स्टॉक खत्म",add:"जोड़ें +"},en:{search:"Search products...",categories:"Categories",all:"All products",offer:"Get a free gift",cart:"Continue",out:"Out of stock",add:"ADD +"},hinglish:{search:"Samaan search karein...",categories:"Categories",all:"Saara samaan",offer:"Free gift paayein",cart:"Aage badhein",out:"Stock khatam",add:"ADD +"}} as any)[language];
 
   // Load saved cart
@@ -306,11 +310,11 @@ export default function Home() {
         </div>
 
         <h3 className="mt-3 line-clamp-2 min-h-12 font-bold">
-          {product.name}
+          {localized(product, "name", product.name)}
         </h3>
 
         <p className="text-xs text-gray-500">
-          {product.category}
+          {localized(product, "category", product.category)}
         </p>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -553,7 +557,7 @@ export default function Home() {
                 )}
 
                 <span className="text-center text-xs font-bold">
-                  {category.name}
+                  {localized(category, "name", category.name)}
                 </span>
               </button>
             ))}
