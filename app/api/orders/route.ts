@@ -37,7 +37,9 @@ export async function POST(req: NextRequest) {
     const city = String(body.city || "").trim();
     const pincode = String(body.pincode || "").trim();
     const method = String(body.payment_method || "");
-    if (!name || !/^[6-9]\d{9}$/.test(phone) || !address || !city || !/^\d{6}$/.test(pincode))
+    if (!name || name.length > 100 || !/^[6-9]\d{9}$/.test(phone) ||
+        !address || address.length > 500 || !city || city.length > 100 ||
+        !/^\d{6}$/.test(pincode))
       return NextResponse.json({ error: "Customer details सही भरें।" }, { status: 400 });
     if (!["UPI", "COD"].includes(method)) return NextResponse.json({ error: "Invalid payment method" }, { status: 400 });
     if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 100)
@@ -47,13 +49,21 @@ export async function POST(req: NextRequest) {
     const products = new Map<string, Record<string, any>>();
     const sheetUrl = process.env.GOOGLE_SHEET_CSV_URL;
     if (sheetUrl) {
-      const sheetResponse = await fetch(sheetUrl, { cache: "no-store" });
-      if (!sheetResponse.ok) throw new Error("Product catalog उपलब्ध नहीं है।");
-      const rows = parseCSV(await sheetResponse.text());
-      const headers = (rows[0] || []).map(x => x.toLowerCase());
-      const catalog = rows.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
-      for (const p of catalog.filter(p => p.type?.toLowerCase() === "product")) {
-        products.set(String(p.id), p);
+      try {
+        const sheetResponse = await fetch(sheetUrl, { cache: "no-store" });
+        if (!sheetResponse.ok) throw new Error("Google Sheet response not OK");
+        const csv = await sheetResponse.text();
+        if (csv.includes("<html") || csv.includes("<!DOCTYPE")) throw new Error("Google Sheet CSV format invalid");
+        const rows = parseCSV(csv);
+        const headers = (rows[0] || []).map(x => x.toLowerCase());
+        const catalog = rows.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] || ""])));
+        for (const p of catalog.filter(p => p.type?.toLowerCase() === "product")) {
+          const key = String(p.id || p.sku || p.name || "").trim();
+          if (key) products.set(key, p);
+        }
+      } catch (sheetError) {
+        // Sheet is optional; Admin/Supabase products remain orderable if it is down.
+        console.warn("Google Sheet unavailable during checkout:", sheetError);
       }
     }
     const { data: managed, error: managedError } = await db
@@ -72,24 +82,42 @@ export async function POST(req: NextRequest) {
     }
     if (products.size === 0) throw new Error("Product catalog खाली है।");
     const safeItems = [];
+    const seenProductIds = new Set<string>();
     let subtotal = 0;
     for (const item of body.items) {
-      const product = products.get(String(item.product_id));
+      const requestedId = String(item.product_id || "").trim();
+      if (!requestedId || seenProductIds.has(requestedId)) {
+        return NextResponse.json({ error: "Cart में duplicate या invalid product है। Cart refresh करें।" }, { status: 400 });
+      }
+      seenProductIds.add(requestedId);
+      const product = products.get(requestedId);
       const qty = Number(item.quantity);
+      const stock = Number(product?.stock);
       if (!product || !["true", "yes", "1"].includes(String(product.active).toLowerCase()) ||
-          !Number.isInteger(qty) || qty < 1 || qty > 99 || qty > Number(product.stock))
+          !Number.isSafeInteger(qty) || qty < 1 || qty > 99 ||
+          !Number.isFinite(stock) || stock < qty)
         return NextResponse.json({ error: "किसी सामान का Stock उपलब्ध नहीं है। Cart refresh करें।" }, { status: 409 });
       const price = Number(product.price);
-      if (!Number.isFinite(price) || price < 0) throw new Error("Invalid catalog price");
-      const line = price * qty; subtotal += line;
-      safeItems.push({ product_id: String(product.id), name: String(product.name), category: String(product.category || ""),
-        image: String(product.image || ""), price, mrp: Number(product.mrp || price), quantity: qty, subtotal: line });
+      if (!Number.isFinite(price) || price < 0 || !Number.isFinite(price * qty))
+        throw new Error("Invalid catalog price");
+      const rawMrp = Number(product.mrp || price);
+      const mrp = Number.isFinite(rawMrp) && rawMrp >= price ? rawMrp : price;
+      const line = Math.round(price * qty * 100) / 100;
+      subtotal = Math.round((subtotal + line) * 100) / 100;
+      safeItems.push({ product_id: requestedId, name: String(product.name || "Product"), category: String(product.category || ""),
+        image: String(product.image || ""), price, mrp, quantity: qty, subtotal: line });
     }
+    const latitude = body.latitude === null || body.latitude === undefined ? null : Number(body.latitude);
+    const longitude = body.longitude === null || body.longitude === undefined ? null : Number(body.longitude);
+    const hasCoordinates = latitude !== null && longitude !== null &&
+      Number.isFinite(latitude) && Number.isFinite(longitude) &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const mapsLink = hasCoordinates ? `https://www.google.com/maps?q=${latitude},${longitude}` : "";
     const { data: order, error } = await db.from("orders").insert({
       user_id: authData.user.id, customer_id: authData.user.id, customer_name: name, phone,
-      address, city, pincode, latitude: typeof body.latitude === "number" && Number.isFinite(body.latitude) ? body.latitude : null,
-      longitude: typeof body.longitude === "number" && Number.isFinite(body.longitude) ? body.longitude : null,
-      maps_link: String(body.maps_link || ""), items: safeItems, subtotal, delivery_charge: 0,
+      address, city, pincode, latitude: hasCoordinates ? latitude : null,
+      longitude: hasCoordinates ? longitude : null,
+      maps_link: mapsLink, items: safeItems, subtotal, delivery_charge: 0,
       total_amount: subtotal, total: subtotal, payment_method: method, payment_status: "pending",
       status: "pending", order_status: "pending",
     }).select("id").single();
