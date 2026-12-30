@@ -65,6 +65,10 @@ begin
         select id, data into v_product
         from public.catalog_items
         where id::text = v_item->>'product_id'
+           or data->>'external_id' = v_item->>'product_id'
+           or data->>'sku' = v_item->>'product_id'
+        order by (id::text = v_item->>'product_id') desc
+        limit 1
         for update;
 
         if not found then
@@ -111,6 +115,10 @@ begin
         select id, data into v_product
         from public.catalog_items
         where id::text = v_item->>'product_id'
+           or data->>'external_id' = v_item->>'product_id'
+           or data->>'sku' = v_item->>'product_id'
+        order by (id::text = v_item->>'product_id') desc
+        limit 1
         for update;
 
         if not found then
