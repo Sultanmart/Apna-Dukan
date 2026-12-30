@@ -33,8 +33,16 @@ export async function PATCH(req: NextRequest) {
     const allowedStatuses = ["pending", "Accepted", "Picked Up", "Out for Delivery", "Delivered", "Cancelled"];
     if (typeof body.order_status === "string") {
       if (!allowedStatuses.includes(body.order_status)) return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
+      // Inventory deduction/restoration and order status update run atomically in PostgreSQL.
+      const { data: inventoryResult, error: inventoryError } = await db.rpc("set_order_status_with_inventory", {
+        p_order_id: id,
+        p_new_status: body.order_status,
+      });
+      if (inventoryError) throw inventoryError;
+      if (inventoryResult?.error) {
+        return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
+      }
       // Keep legacy constrained `status` column unchanged; UI reads order_status first.
-      updates.order_status = body.order_status;
     }
     if (typeof body.payment_status === "string") {
       if (!["pending", "paid", "failed"].includes(body.payment_status.toLowerCase())) return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
