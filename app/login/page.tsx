@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -60,7 +62,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-10">
+      <div className="w-full max-w-md"><BackButton fallback="/" /></div>
       <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-lg">
         <img src="/logo.webp" alt="Apna Dukan" className="mx-auto h-20 w-20 object-contain" />
 
