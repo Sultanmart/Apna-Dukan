@@ -38,6 +38,7 @@ export default function AdminPage() {
   const [orderQuery, setOrderQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
+  const [orderView, setOrderView] = useState<"active" | "archived">("active");
 
   const [mode, setMode] = useState<"login" | "forgot" | "reset">("login");
   const [loading, setLoading] = useState(true);
@@ -178,7 +179,11 @@ export default function AdminPage() {
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
   const customers = Array.from(new Map(orders.map(order => [order.phone || order.customer_name, order])).values());
 
-  const filteredOrders = orders.filter(order => {
+  const isArchivedOrder = (order: AdminOrder) => String(order.order_status || "").toLowerCase() === "delivered" && String(order.payment_status || "").toLowerCase() === "paid";
+  const archivedOrders = orders.filter(isArchivedOrder);
+  const activeOrders = orders.filter(order => !isArchivedOrder(order));
+
+  const filteredOrders = (orderView === "active" ? activeOrders : archivedOrders).filter(order => {
     const q = orderQuery.trim().toLowerCase();
     const matchesQuery = !q || [order.id, order.customer_name, order.phone, order.address, order.city, order.pincode]
       .some(value => String(value || "").toLowerCase().includes(q));
@@ -198,6 +203,7 @@ export default function AdminPage() {
     if (Number.isNaN(date.getTime())) return false;
     const now = new Date();
     if (reportRange === "today") return date.toDateString() === now.toDateString();
+    if (reportRange === "month") return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
     return date.getTime() >= now.getTime() - Number(reportRange) * 86400000;
   });
   const reportSales = reportOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
@@ -647,7 +653,7 @@ export default function AdminPage() {
                 <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Latest 300 loaded orders</p></div>
                 <div className="flex flex-wrap gap-2">
                   <select value={reportRange} onChange={e=>setReportRange(e.target.value as "all"|"today"|"7"|"30")} className="rounded-lg border px-3 py-2 text-sm font-semibold" aria-label="Report date range">
-                    <option value="all">All loaded orders</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+                    <option value="all">All loaded orders</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option>
                   </select>
                   <button onClick={exportReport} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-bold text-white">Download CSV</button>
                 </div>
@@ -716,19 +722,19 @@ export default function AdminPage() {
 
               <div id="orders" className="mt-6 border-t pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Showing {filteredOrders.length} of {orders.length} recent orders · Auto-check every 10 seconds</p></div>
+                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Active: {activeOrders.length} · Completed & paid archive: {archivedOrders.length} · Auto-check every 10 seconds</p></div>
                   <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export CSV</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
                 </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setOrderView("active")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="active"?"bg-green-700 text-white":"border bg-white"}`}>Active Orders ({activeOrders.length})</button><button onClick={()=>setOrderView("archived")} className={`rounded-lg px-4 py-2 text-sm font-bold ${orderView==="archived"?"bg-slate-800 text-white":"border bg-white"}`}>Completed & Paid ({archivedOrders.length})</button></div><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Delivered aur Paid dono hone par order Active list se hatkar Completed & Paid mein chala jayega. Pending payment wale delivered orders Active mein rahenge.</p><div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
                   <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All order statuses</option>{["pending","Accepted","Picked Up","Out for Delivery","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
                   <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="rounded-xl border bg-white p-3 text-sm"><option value="all">All payment statuses</option><option value="pending">Payment pending</option><option value="paid">Paid</option><option value="failed">Failed</option></select>
                 </div>
-                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">Is filter se koi order nahi mila.</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
+                {filteredOrders.length===0 ? <div className="mt-4 rounded-xl border border-dashed bg-white p-8 text-center text-sm text-gray-500">{orderView==="archived"?"Abhi koi Delivered + Paid order archive mein nahi hai.":"Koi active order nahi hai."}</div> : filteredOrders.map(order => <article key={order.id} className="mt-3 rounded-2xl border bg-white p-4 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-gray-500">ORDER · {new Date(order.created_at).toLocaleString("en-IN")}</p><b>AD-{order.id.replace(/-/g,"").slice(0,10).toUpperCase()}</b></div><b className="text-lg text-green-800">₹{Number(order.total_amount ?? order.total ?? 0).toLocaleString("en-IN")}</b></div>
                   <p className="mt-2 font-bold">{order.customer_name} · {order.phone}</p><p className="text-sm text-gray-600">{order.address}, {order.city} - {order.pincode}</p>
                   <div className="mt-3 rounded-lg bg-slate-50 p-3">{(order.items||[]).map((item:any,i:number)=><div key={i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><b>₹{Number(item.subtotal||0).toLocaleString("en-IN")}</b></div>)}</div>
-                  <p className="mt-2 text-sm">Order: <b>{order.order_status || "pending"}</b> · Payment: <b>{order.payment_method} / {order.payment_status || "pending"}</b></p>
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm"><span className={`rounded-full px-3 py-1 font-bold ${String(order.order_status).toLowerCase()==="delivered"?"bg-green-100 text-green-800":String(order.order_status).toLowerCase()==="cancelled"?"bg-red-100 text-red-800":"bg-blue-100 text-blue-800"}`}>Order: {order.order_status || "Pending"}</span><span className={`rounded-full px-3 py-1 font-bold ${String(order.payment_status).toLowerCase()==="paid"?"bg-green-100 text-green-800":"bg-orange-100 text-orange-800"}`}>Payment: {String(order.payment_status || "pending").toLowerCase()==="paid"?"PAID ✓":"PAYMENT DUE"} · {order.payment_method || "—"}</span></div>
                   <select value={order.delivery_partner_id||""} disabled={orderBusy===order.id} onChange={e=>updateOrder(order.id,{delivery_partner_id:e.target.value||null})} className="mt-3 w-full rounded-lg border bg-white p-2 text-sm"><option value="">Assign Delivery Partner</option>{partners.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} - {p.phone}</option>)}</select>
                   <div className="mt-2 flex flex-wrap gap-2">{["Accepted","Picked Up","Out for Delivery","Delivered"].map(s=><button key={s} disabled={orderBusy===order.id || order.order_status===s || order.order_status==="Cancelled"} onClick={()=>updateOrder(order.id,{order_status:s})} className="rounded-lg bg-green-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{orderBusy===order.id?"Saving...":s}</button>)}{order.payment_status?.toLowerCase()!=="paid"&&<button disabled={orderBusy===order.id} onClick={()=>updateOrder(order.id,{payment_status:"paid"})} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Mark Payment Paid</button>}{!["Delivered","Cancelled"].includes(order.order_status)&&<button disabled={orderBusy===order.id} onClick={()=>{if(window.confirm("Is order ko cancel karna hai?"))updateOrder(order.id,{order_status:"Cancelled"});}} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-40">Cancel Order</button>}</div>
                 </article>)}
