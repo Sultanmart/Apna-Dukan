@@ -30,6 +30,7 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const latestOrderIds = useRef<Set<string>>(new Set());
   const [orderBusy, setOrderBusy] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">("default");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [customerQuery, setCustomerQuery] = useState("");
@@ -43,6 +44,18 @@ export default function AdminPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  async function enableOrderNotifications() {
+    if (!("Notification" in window)) { setNotificationPermission("unsupported"); return; }
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission === "granted") {
+      new Notification("Apna Dukan notifications on", { body: "Ab naye order aane par yahan alert milega." });
+      setMessage("New order browser notifications ON ho gaye.");
+    } else {
+      setError("Browser notification permission allow nahi hui. Admin page khula rakhein; naye order ka alert dashboard mein dikhega.");
+    }
+  }
 
   async function loadPartners(currentToken: string) {
     const response = await fetch("/api/admin/delivery-partners", {
@@ -154,7 +167,8 @@ export default function AdminPage() {
       } catch { /* Keep the last successfully loaded order list. */ }
     };
     latestOrderIds.current = new Set(orders.map(order => order.id));
-    const timer = window.setInterval(poll, 20000);
+    poll();
+    const timer = window.setInterval(poll, 10000);
     return () => { active = false; window.clearInterval(timer); };
   }, [token]);
 
@@ -702,8 +716,8 @@ export default function AdminPage() {
 
               <div id="orders" className="mt-6 border-t pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Showing {filteredOrders.length} of {orders.length} recent orders</p></div>
-                  <div className="flex gap-2"><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export CSV</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
+                  <div><h2 className="text-xl font-black">Order Management</h2><p className="text-sm text-gray-500">Showing {filteredOrders.length} of {orders.length} recent orders · Auto-check every 10 seconds</p></div>
+                  <div className="flex flex-wrap gap-2"><button onClick={enableOrderNotifications} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{notificationPermission === "granted" ? "🔔 Notifications ON" : "🔔 Enable Notifications"}</button><button onClick={exportOrders} disabled={!filteredOrders.length} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Export CSV</button><button onClick={() => loadOrders(token)} className="rounded-lg border bg-white px-3 py-2 text-sm font-bold">↻ Refresh</button></div>
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <input value={orderQuery} onChange={e=>setOrderQuery(e.target.value)} placeholder="Search order, customer, mobile, address..." className="rounded-xl border bg-white p-3 text-sm sm:col-span-1"/>
