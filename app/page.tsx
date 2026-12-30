@@ -410,10 +410,30 @@ export default function Home() {
                   👤 {userName} ▾
                 </button>
                 {showProfileEdit && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-44 rounded-xl border bg-white p-2 shadow-xl">
-                    <a href="/profile" className="block rounded-lg px-3 py-3 text-sm font-bold text-green-800 hover:bg-green-50">
+                  <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-gray-100 bg-white p-2 text-gray-800 shadow-xl">
+                    <p className="border-b px-3 py-2 text-xs font-bold uppercase tracking-wide text-gray-400">
+                      My Account
+                    </p>
+                    <a href="/profile" onClick={() => setShowProfileEdit(false)} className="block rounded-lg px-3 py-3 text-sm font-semibold hover:bg-green-50 hover:text-green-800">
                       ✏️ Edit Profile
                     </a>
+                    <a href="/orders" onClick={() => setShowProfileEdit(false)} className="block rounded-lg px-3 py-3 text-sm font-semibold hover:bg-green-50 hover:text-green-800">
+                      📦 My Orders
+                    </a>
+                    <a href="/cart" onClick={() => setShowProfileEdit(false)} className="block rounded-lg px-3 py-3 text-sm font-semibold hover:bg-green-50 hover:text-green-800">
+                      🛒 My Cart
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowProfileEdit(false);
+                        await supabase.auth.signOut();
+                        window.location.href = "/login";
+                      }}
+                      className="block w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      ↪ Logout
+                    </button>
                   </div>
                 )}
               </div>
