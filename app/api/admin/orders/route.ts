@@ -33,8 +33,8 @@ export async function PATCH(req: NextRequest) {
     const allowedStatuses = ["pending", "Accepted", "Picked Up", "Out for Delivery", "Delivered", "Cancelled"];
     if (typeof body.order_status === "string") {
       if (!allowedStatuses.includes(body.order_status)) return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
+      // Keep legacy constrained `status` column unchanged; UI reads order_status first.
       updates.order_status = body.order_status;
-      updates.status = body.order_status;
     }
     if (typeof body.payment_status === "string") {
       if (!["pending", "paid", "failed"].includes(body.payment_status.toLowerCase())) return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
