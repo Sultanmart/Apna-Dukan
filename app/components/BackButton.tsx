@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 
-export default function BackButton({ fallback = "/", label = "वापस जाएँ" }: { fallback?: string; label?: string }) {
+export default function BackButton({ fallback = "/", label = "वापस जाएँ", onBack }: { fallback?: string; label?: string; onBack?: () => void }) {
   const router = useRouter();
   return (
     <button
       type="button"
       onClick={() => {
+        if (onBack) { onBack(); return; }
         if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) router.back();
         else router.push(fallback);
       }}
