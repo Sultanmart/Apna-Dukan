@@ -47,6 +47,27 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  function playNewOrderAlert() {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const playTone = (frequency: number, start: number) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, context.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + start + 0.24);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(context.currentTime + start); oscillator.stop(context.currentTime + start + 0.25);
+      };
+      playTone(880, 0); playTone(1175, 0.28);
+      window.setTimeout(() => { void context.close(); }, 900);
+    } catch { /* Sound may be blocked by browser settings. */ }
+  }
+
   async function enableOrderNotifications() {
     if (!("Notification" in window)) { setNotificationPermission("unsupported"); return; }
     const permission = await Notification.requestPermission();
@@ -161,9 +182,11 @@ export default function AdminPage() {
         latestOrderIds.current = nextIds;
         setOrders(nextOrders);
         if (hasNewOrder) {
-          setMessage("Naya customer order receive hua hai.");
+          const newest = nextOrders.find(order => !latestOrderIds.current.has(order.id));
+          setMessage("Naya customer order receive hua hai" + (newest?.customer_name ? " — " + newest.customer_name : "") + ".");
+          playNewOrderAlert();
           if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-            new Notification("Apna Dukan: New Order", { body: "Naya order receive hua hai. Admin Orders check karein." });
+            new Notification("Apna Dukan: New Order", { body: (newest?.customer_name || "Naya customer") + " ka order receive hua hai. Admin Orders check karein." });
           }
         }
       } catch { /* Keep the last successfully loaded order list. */ }
