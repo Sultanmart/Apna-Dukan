@@ -173,12 +173,13 @@ export default function AdminPage() {
     return () => { active = false; window.clearInterval(timer); };
   }, [token]);
 
-  const totalSales = orders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
-  const paidSales = orders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
-  const pendingPayments = orders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
+  const validSalesOrders = orders.filter(order => String(order.order_status || "").toLowerCase() !== "cancelled");
+  const totalSales = validSalesOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const paidSales = validSalesOrders.filter(order => order.payment_status?.toLowerCase() === "paid").reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const pendingPayments = validSalesOrders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
   const deliveredOrders = orders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
   const customerMap = new Map<string, AdminOrder & { order_count: number; lifetime_spend: number; last_order_at: string }>();
-  for (const order of orders) {
+  for (const order of validSalesOrders) {
     const key = String(order.phone || order.customer_name || order.id);
     const existing = customerMap.get(key);
     if (existing) {
@@ -220,11 +221,12 @@ export default function AdminPage() {
     if (reportRange === "month") return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
     return date.getTime() >= now.getTime() - Number(reportRange) * 86400000;
   });
-  const reportSales = reportOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
-  const reportPaid = reportOrders.filter(order => order.payment_status?.toLowerCase() === "paid")
+  const validReportOrders = reportOrders.filter(order => String(order.order_status || "").toLowerCase() !== "cancelled");
+  const reportSales = validReportOrders.reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
+  const reportPaid = validReportOrders.filter(order => order.payment_status?.toLowerCase() === "paid")
     .reduce((sum, order) => sum + Number(order.total_amount ?? order.total ?? 0), 0);
-  const reportPending = reportOrders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
-  const reportDelivered = reportOrders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
+  const reportPending = validReportOrders.filter(order => order.payment_status?.toLowerCase() !== "paid").length;
+  const reportDelivered = validReportOrders.filter(order => order.order_status?.toLowerCase() === "delivered").length;
 
   function exportReport() {
     const headers = ["Order ID","Date","Customer","Phone","City","Amount","Payment Method","Payment Status","Order Status"];
