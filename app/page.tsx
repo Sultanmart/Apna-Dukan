@@ -64,7 +64,7 @@ export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CatalogItem[]>([]);
   const [banners, setBanners] = useState<CatalogItem[]>([]);
-  const [promotion, setPromotion] = useState<any>(null);
+  const [promotion, setPromotion] = useState<any>({ enabled: true, min_order: 500, max_gift_value: 10 });
 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
@@ -131,7 +131,7 @@ export default function Home() {
             (b: CatalogItem) => isTrue(b.active)
           )
         );
-        setPromotion(data.promotion || null);
+        setPromotion(data.promotion && typeof data.promotion === "object" ? data.promotion : { enabled: true, min_order: 500, max_gift_value: 10 });
       } catch (err) {
         if (!cancelled) {
           setError(
