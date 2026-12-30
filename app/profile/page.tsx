@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -65,6 +67,7 @@ export default function ProfilePage() {
 
   return (
     <main className="min-h-screen bg-gray-50 p-5">
+      <BackButton fallback="/" />
       <div className="mx-auto max-w-lg rounded-2xl bg-white p-6 shadow-lg">
         <img
           src="/logo.webp"
