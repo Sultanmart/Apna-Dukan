@@ -104,11 +104,11 @@ export async function GET() {
     const mergeById = (sheetItems: any[], adminItems: any[]) => {
       const merged = new Map<string, any>();
       for (const item of sheetItems) {
-        const key = String(item.id || item.sku || item.name || "").trim().toLowerCase();
+        const key = String(item.sku || item.name || item.id || "").trim().toLowerCase();
         if (key) merged.set(key, item);
       }
       for (const item of adminItems) {
-        const key = String(item.id || item.sku || item.name || "").trim().toLowerCase();
+        const key = String(item.sku || item.name || item.id || "").trim().toLowerCase();
         if (key) merged.set(key, item);
       }
       return [...merged.values()].sort(sort);
