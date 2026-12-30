@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const b = await req.json();
     const type = String(b.type || "");
     const name = String(b.name || "").trim();
-    if (!["product", "category", "banner"].includes(type)) return NextResponse.json({ error: "Invalid item type" }, { status: 400 });
+    if (!["product", "category", "banner", "promotion"].includes(type)) return NextResponse.json({ error: "Invalid item type" }, { status: 400 });
     if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
     const payload = {
       ...b,
