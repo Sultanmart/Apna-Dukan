@@ -34,7 +34,7 @@ export default function AdminPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [customerQuery, setCustomerQuery] = useState("");
-  const [reportRange, setReportRange] = useState<"all" | "today" | "7" | "30">("all");
+  const [reportRange, setReportRange] = useState<"all" | "today" | "7" | "30" | "month">("all");
   const [orderQuery, setOrderQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
@@ -652,7 +652,7 @@ export default function AdminPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h2 className="text-xl font-black">Sales & Orders Report</h2><p className="text-sm text-gray-500">Latest 300 loaded orders</p></div>
                 <div className="flex flex-wrap gap-2">
-                  <select value={reportRange} onChange={e=>setReportRange(e.target.value as "all"|"today"|"7"|"30")} className="rounded-lg border px-3 py-2 text-sm font-semibold" aria-label="Report date range">
+                  <select value={reportRange} onChange={e=>setReportRange(e.target.value as "all"|"today"|"7"|"30"|"month")} className="rounded-lg border px-3 py-2 text-sm font-semibold" aria-label="Report date range">
                     <option value="all">All loaded orders</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option>
                   </select>
                   <button onClick={exportReport} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-bold text-white">Download CSV</button>
