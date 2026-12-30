@@ -678,6 +678,7 @@ export default function AdminPage() {
                 </h1>
                 <p className="mt-1 text-sm text-emerald-100">{ADMIN_EMAIL} · Store Management Workspace</p>
                 <a href="/admin/catalog" className="mt-4 inline-flex items-center rounded-xl border border-white/20 bg-white/15 px-4 py-2.5 text-sm font-bold text-white backdrop-blur hover:bg-white/25">Manage Products, Trending & Banners →</a>
+                <button type="button" onClick={enableOrderNotifications} className="ml-2 mt-4 inline-flex items-center rounded-xl border border-white/20 bg-white/15 px-4 py-2.5 text-sm font-bold text-white backdrop-blur hover:bg-white/25">{notificationPermission==="granted"?"✓ Order Alerts ON":notificationPermission==="unsupported"?"Browser Alerts Unsupported":"🔔 Enable Order Alerts"}</button>
               </div>
 
               <button
