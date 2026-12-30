@@ -680,11 +680,11 @@ export default function AdminPage() {
                 <div className="rounded-xl bg-green-50 p-4"><p className="text-xs text-green-700">Successful Orders</p><p className="text-2xl font-black text-green-800">{monthlyValid.length}</p><p className="text-xs text-green-700">₹{monthlyNet.toLocaleString("en-IN")} valid order value</p></div>
                 <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">Paid Amount</p><p className="text-2xl font-black text-emerald-800">₹{monthlyPaid.toLocaleString("en-IN")}</p><p className="text-xs text-emerald-700">{monthlyPending.length} payment(s) pending</p></div>
               </div>
-              <p className="mt-3 text-xs text-slate-500">Cancelled orders ko valid sales aur paid amount se exclude kiya gaya hai. Report currently loaded order history par based hai.</p>
+              <p className="mt-3 text-xs text-slate-500">Cancelled orders ko valid sales aur paid amount se exclude kiya gaya hai. Yeh report selected month ke sabhi available orders par based hai.</p>
             </section>
 
             <section id="overview" className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (Latest 300)</p><p className="text-2xl font-black">{orders.length}</p></div>
+              <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Orders (All Orders)</p><p className="text-2xl font-black">{orders.length}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Total Sales (Loaded Orders)</p><p className="text-2xl font-black">₹{totalSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Paid Amount</p><p className="text-2xl font-black text-green-700">₹{paidSales.toLocaleString("en-IN")}</p></div>
               <div className="rounded-2xl bg-white p-4 shadow"><p className="text-sm text-gray-500">Pending Payments</p><p className="text-2xl font-black text-orange-600">{pendingPayments}</p></div>
