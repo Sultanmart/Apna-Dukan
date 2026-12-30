@@ -67,9 +67,14 @@ export default function CheckoutPage() {
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              saved = Object.fromEntries(Object.entries(parsed)
-                .map(([k, v]) => [String(k), Math.min(99, Math.max(0, Math.floor(Number(v) || 0)))])
-                .filter(([, quantity]) => quantity > 0));
+              saved = Object.fromEntries(
+                Object.entries(parsed as Record<string, unknown>)
+                  .map(([k, v]): [string, number] => [
+                    String(k),
+                    Math.min(99, Math.max(0, Math.floor(Number(v) || 0))),
+                  ])
+                  .filter(([, quantity]) => quantity > 0)
+              );
             }
           }
         } catch { localStorage.removeItem("apna-dukan-cart"); }
