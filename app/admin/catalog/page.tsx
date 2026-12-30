@@ -27,7 +27,7 @@ export default function CatalogAdminPage() {
  const [items,setItems]=useState<Item[]>([]);
  const [form,setForm]=useState<any>(empty);
  const [editing,setEditing]=useState<string|null>(null);
- const [view,setView]=useState("overview");
+ const [view,setView]=useState(()=>{if(typeof window==="undefined")return "overview";const saved=localStorage.getItem("apna-dukan-admin-catalog-view");return nav.some(n=>n.key===saved)?saved:"overview";});
  const [query,setQuery]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -49,6 +49,7 @@ export default function CatalogAdminPage() {
   const r=await fetch("/api/admin/catalog",{headers:{Authorization:"Bearer "+t},cache:"no-store"});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||"Catalog load failed"); setItems(j.items||[]);
  }
+ useEffect(()=>{localStorage.setItem("apna-dukan-admin-catalog-view",view);},[view]);
  useEffect(()=>{const p=items.find(x=>x.type==="promotion");if(p){setGiftEnabled(p.data.enabled===true);setGiftThreshold(String(p.data.min_order??500));setGiftMaxValue(String(p.data.max_gift_value??10));setGiftLines(Array.isArray(p.data.gifts)?p.data.gifts.join("\n"):"");}},[items]);
  async function saveGiftOffer(){setBusy(true);setError("");setMessage("");try{const min=Number(giftThreshold),max=Number(giftMaxValue);const gifts=giftLines.split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);if(!Number.isFinite(min)||min<0||!Number.isFinite(max)||max<0)throw new Error("Order amount aur gift value sahi daalein.");if(giftEnabled&&!gifts.length)throw new Error("Offer ON karne ke liye kam se kam ek gift add karein.");for(const line of gifts){const [name,value]=line.split("|");if(!name?.trim()||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>max)throw new Error("Har gift line ka format Name | Price ho aur price maximum gift value se zyada na ho.");}const data={type:"promotion",name:"Gift Offer",active:giftEnabled,enabled:giftEnabled,min_order:min,max_gift_value:max,gifts};const existing=items.find(x=>x.type==="promotion");if(existing)await request("PATCH",{id:existing.id,data});else await request("POST",data);await load();setMessage("Gift offer settings save ho gayi.");}catch(e:any){setError(e.message||"Gift offer save nahi hua.");}finally{setBusy(false);}}
  useEffect(()=>{setSheetUrl(localStorage.getItem("apna-dukan-google-sheet-url")||"");},[]);
