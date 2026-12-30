@@ -95,9 +95,8 @@ export default function Home() {
         setLoading(true);
         setError("");
 
-        const response = await fetch("/api/catalog", {
-          cache: "no-store",
-        });
+        // Public catalog changes are admin-controlled; cache briefly to reduce repeat database reads.
+        const response = await fetch("/api/catalog");
 
         if (!response.ok) {
           throw new Error("Products load nahi ho paaye.");
@@ -294,6 +293,7 @@ export default function Home() {
               alt={product.name}
               className="h-full w-full object-contain"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <span className="text-6xl">🛍️</span>
@@ -453,6 +453,8 @@ export default function Home() {
                 <img
                   src={banners[bannerIndex].image}
                   alt="Banner"
+                  fetchPriority="high"
+                  decoding="async"
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
@@ -609,11 +611,15 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="py-16 text-center">
-              <div className="text-4xl">🛍️</div>
-              <p className="mt-3 font-semibold">
-                Loading products...
-              </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-label="Loading products">
+              {Array.from({ length: 10 }, (_, index) => (
+                <div key={index} className="animate-pulse rounded-2xl border border-gray-100 bg-white p-3">
+                  <div className="h-36 rounded-xl bg-gray-100" />
+                  <div className="mt-3 h-4 w-4/5 rounded bg-gray-100" />
+                  <div className="mt-2 h-3 w-2/5 rounded bg-gray-100" />
+                  <div className="mt-4 h-9 rounded-lg bg-green-50" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <div className="rounded-xl bg-red-50 p-5 text-center text-red-700">
