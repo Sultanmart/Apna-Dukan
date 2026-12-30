@@ -1,6 +1,8 @@
 
 "use client";
 
+import BackButton from "@/app/components/BackButton";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -70,7 +72,7 @@ export default function DeliveryLoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+    <main className="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-4"><div className="w-full max-w-md"><BackButton fallback="/" /></div>
       <form
         onSubmit={handleLogin}
         className="w-full max-w-md rounded-2xl bg-white p-7 shadow-lg"
