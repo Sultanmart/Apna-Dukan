@@ -96,10 +96,28 @@ export async function GET() {
       sort: String(row.sort ?? 999),
     }));
 
+    // Merge both sources without showing duplicate rows. Admin-managed entries
+    // take priority when the same product/category/banner ID exists in the Sheet.
+    const mergeById = (sheetItems: any[], adminItems: any[]) => {
+      const merged = new Map<string, any>();
+      for (const item of sheetItems) {
+        const key = String(item.id || item.sku || item.name || "").trim().toLowerCase();
+        if (key) merged.set(key, item);
+      }
+      for (const item of adminItems) {
+        const key = String(item.id || item.sku || item.name || "").trim().toLowerCase();
+        if (key) merged.set(key, item);
+      }
+      return [...merged.values()].sort(sort);
+    };
+    const adminProducts = managedRecords.filter((x: any) => x.type === "product");
+    const adminCategories = managedRecords.filter((x: any) => x.type === "category");
+    const adminBanners = managedRecords.filter((x: any) => x.type === "banner");
+
     return Response.json({
-      products: [...sheetProducts, ...managedRecords.filter((x: any) => x.type === "product")],
-      categories: [...sheetCategories, ...managedRecords.filter((x: any) => x.type === "category")],
-      banners: [...sheetBanners, ...managedRecords.filter((x: any) => x.type === "banner")],
+      products: mergeById(sheetProducts, adminProducts),
+      categories: mergeById(sheetCategories, adminCategories),
+      banners: mergeById(sheetBanners, adminBanners),
       source: { googleSheet: records.length > 0, adminCatalog: true },
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     });
