@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Order ab cancel nahi ho sakta. Admin se sampark karein." }, { status: 409 });
     }
     const { data: updated, error } = await db.from("orders")
-      .update({ order_status: "Cancelled", status: "Cancelled" })
+      .update({ order_status: "Cancelled" })
       .eq("id", orderId).eq("user_id", data.user.id)
       .select("id,order_status,status").single();
     if (error) throw error;
