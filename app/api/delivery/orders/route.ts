@@ -124,6 +124,21 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (allowedStatuses.includes(newStatus)) {
+      const statusOrder = ["Accepted", "Picked Up", "Out for Delivery", "Delivered"];
+      const currentIndex = statusOrder.indexOf(String(order.order_status || ""));
+      const requestedIndex = statusOrder.indexOf(String(newStatus));
+
+      // Delivery progress is one-way: completed/current steps cannot be clicked again,
+      // and future steps cannot be skipped.
+      if (requestedIndex !== currentIndex + 1) {
+        return NextResponse.json(
+          { error: currentIndex >= requestedIndex
+              ? "Yeh status pehle hi complete ho chuka hai."
+              : "Pehle pichhla delivery step complete karein." },
+          { status: 409 }
+        );
+      }
+
       const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc(
         "set_order_status_with_inventory",
         { p_order_id: String(orderId), p_new_status: newStatus }
