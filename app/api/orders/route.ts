@@ -156,9 +156,12 @@ export async function POST(req: NextRequest) {
       .from("catalog_items").select("data,active").eq("type", "banner").limit(100);
     if (promotionError) throw promotionError;
     const promotionRow = promotionRows?.find((row: any) => row.data?._system_key === "gift_offer");
+    // Gift offer is a free physical item, never wallet credit or a cash discount.
+    // The gift_offer system row intentionally has active=false; data.enabled is authoritative,
+    // matching the public catalog API. Missing settings must fail closed (no automatic offer).
     const promotion = promotionRow
-      ? { ...promotionRow.data, enabled: promotionRow.active === true && promotionRow.data?.enabled === true }
-      : { enabled: true, min_order: 500, max_gift_value: 10, gifts: ["Toffee | 2", "Candy | 3", "Small Biscuit Pack | 5", "Mini Chocolate | 10"] };
+      ? { ...promotionRow.data, enabled: promotionRow.data?.enabled === true }
+      : { enabled: false, min_order: 500, max_gift_value: 10, gifts: [] };
     const threshold = Number(promotion?.min_order ?? 500);
     const maxGiftValue = Number(promotion?.max_gift_value ?? 10);
     if (promotion?.enabled === true && Number.isFinite(threshold) && threshold >= 0 &&
