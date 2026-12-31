@@ -85,7 +85,7 @@ export default function CatalogAdminPage() {
    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Image compress nahi ho payi.")),"image/webp",0.78));
-   const base=(file.name.replace(/\\.[^.]+$/,"")||"image").replace(/[^a-zA-Z0-9_-]/g,"-");
+   const base=(file.name.slice(0,file.name.lastIndexOf(".")>0?file.name.lastIndexOf("."):file.name.length)||"image").replace(/[^a-zA-Z0-9_-]/g,"-");
    return new File([blob],base+".webp",{type:"image/webp",lastModified:Date.now()});
   }finally{bitmap.close();}
  }
