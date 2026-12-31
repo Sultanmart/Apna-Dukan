@@ -109,7 +109,13 @@ export default function CatalogAdminPage() {
     const row=Object.fromEntries(headers.map((h,j)=>[h,rowValue(records[i][j]??"")]));
     const payload={...empty,...row,type:"product",name:String(row.name||"").trim(),price:Number(row.price||0),mrp:Number(row.mrp||0),stock:Number(row.stock||0),discount:Number(row.discount||0),sort:Number(row.sort||999),low_stock_limit:Number(row.low_stock_limit||5),active:row.active===undefined?true:!["false","0","no","hidden"].includes(String(row.active).toLowerCase()),trending:["true","1","yes"].includes(String(row.trending||"").toLowerCase())};
     if(!payload.name||![payload.price,payload.mrp,payload.stock,payload.discount,payload.sort,payload.low_stock_limit].every(Number.isFinite)||payload.price<0||payload.mrp<0||payload.stock<0){failures.push("Row "+(i+2)+": invalid name/number");continue;}
-    try{await request("POST",payload);imported++;}catch(e:any){failures.push("Row "+(i+2)+": "+(e.message||"failed"));}
+    try{
+     const key=String(payload.sku||"").trim().toLowerCase();
+     const existing=products.find(p=>key ? String(p.data.sku||"").trim().toLowerCase()===key : String(p.data.name||"").trim().toLowerCase()===payload.name.toLowerCase());
+     if(existing) await request("PATCH",{id:existing.id,data:{...existing.data,...payload}});
+     else await request("POST",payload);
+     imported++;
+    }catch(e:any){failures.push("Row "+(i+2)+": "+(e.message||"failed"));}
    }
    await load();setMessage(imported+" product(s) import ho gaye."+(failures.length?" "+failures.length+" row(s) skip hue: "+failures.slice(0,3).join(" | "):""));
   }catch(e:any){setError(e.message||"CSV import failed");}finally{setImportBusy(false);}
