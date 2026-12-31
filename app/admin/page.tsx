@@ -112,11 +112,11 @@ export default function AdminPage() {
       if (sessionError) throw sessionError;
       let session = sessionData.session;
       if (!session) throw new Error("Admin session expire ho gayi. Dobara login karein.");
-      if (session.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
-        const refreshed = await supabase.auth.refreshSession();
-        if (refreshed.error || !refreshed.data.session) throw new Error("Admin session refresh nahi hui. Dobara login karein.");
-        session = refreshed.data.session;
-      }
+      // Refresh before every protected write so a long-open dashboard never
+      // sends an expired/stale access token while assigning a delivery partner.
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.error || !refreshed.data.session) throw new Error("Admin session refresh nahi hui. Dobara login karein.");
+      session = refreshed.data.session;
       const currentToken = session.access_token;
       setToken(currentToken);
       const response = await fetch("/api/admin/orders", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` }, body: JSON.stringify({ orderId, ...patch }) });
