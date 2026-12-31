@@ -54,15 +54,15 @@ export async function PATCH(req: NextRequest) {
         if (!requestedPartnerId) return NextResponse.json({ error: "Delivery Partner ID is empty" }, { status: 400 });
         const { data: partner, error: partnerError } = await db
           .from("delivery_partners")
-          .select("id, active")
+          .select("id, user_id, active")
           .eq("id", requestedPartnerId)
           .maybeSingle();
         if (partnerError) throw partnerError;
         if (!partner) return NextResponse.json({ error: "Selected Delivery Boy database mein nahi mila. Delivery Boy list refresh karke dobara assign karein." }, { status: 400 });
         if (!partner.active) return NextResponse.json({ error: "Yeh Delivery Boy inactive hai. Active Delivery Boy select karein." }, { status: 400 });
-        // Always save the canonical primary key read from delivery_partners,
-        // rather than trusting a value posted by the browser.
-        updates.delivery_partner_id = partner.id;
+        // orders.delivery_partner_id has a foreign key to profiles.id.
+        // delivery_partners.user_id is the linked profiles/auth user ID.
+        updates.delivery_partner_id = partner.user_id;
       } else {
         updates.delivery_partner_id = null;
       }
