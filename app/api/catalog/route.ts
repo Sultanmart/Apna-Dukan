@@ -130,7 +130,7 @@ export async function GET() {
     };
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
-    const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x.data?._system_key !== "gift_offer");
+    const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x._system_key !== "gift_offer");
     // Admin stores Gift Offer as a special banner row (_system_key=gift_offer).
     // The table-level active flag is intentionally false for this system row;
     // the actual ON/OFF setting lives inside data.enabled.
