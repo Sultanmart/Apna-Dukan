@@ -200,7 +200,7 @@ export async function POST(req: NextRequest) {
       status: "pending", order_status: "pending",
     }).select("id").single();
     if (error) throw error;
-    return NextResponse.json({ order: { ...order, free_gift: freeGift } }, { status: 201 });
+    return NextResponse.json({ order }, { status: 201 });
   } catch (error) {
     console.error("Create order error:", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Order create failed" }, { status: 500 });
