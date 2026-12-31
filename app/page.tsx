@@ -64,7 +64,6 @@ export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CatalogItem[]>([]);
   const [banners, setBanners] = useState<CatalogItem[]>([]);
-  const [promotion, setPromotion] = useState<any>({ enabled: true, min_order: 500, max_gift_value: 10 });
 
   const [cart, setCart] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
@@ -132,7 +131,6 @@ export default function Home() {
             (b: CatalogItem) => isTrue(b.active)
           )
         );
-        setPromotion(data.promotion && typeof data.promotion === "object" ? data.promotion : { enabled: true, min_order: 500, max_gift_value: 10 });
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -595,8 +593,6 @@ export default function Home() {
             ))}
           </div>
         </section>
-
-        {promotion?.enabled && <section className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 shadow-sm"><p className="font-black text-lg">🎁 {labels.offer}</p><p className="mt-1 text-sm">{language==="hi"?"₹"+(promotion.min_order??500)+" का ऑर्डर करें और ₹"+(promotion.max_gift_value??10)+" तक का रैंडम गिफ्ट पाएं":language==="en"?"Order for ₹"+(promotion.min_order??500)+" or more and get a random gift worth up to ₹"+(promotion.max_gift_value??10):"₹"+(promotion.min_order??500)+" ka order karein aur ₹"+(promotion.max_gift_value??10)+" tak ka random gift paayein"}</p></section>}
 
         {/* TRENDING PRODUCTS */}
         {!search && !selectedCategory && trendingProducts.length > 0 && (
