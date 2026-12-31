@@ -23,7 +23,7 @@ function parseCSV(csv: string): string[][] {
   const tab=(firstLine.match(/\t/g)||[]).length;
   const delimiter=tab>comma&&tab>semicolon?"\t":semicolon>comma?";":",";
   const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows;
 }
 function truth(v:unknown, fallback=true){if(v===undefined||v===null||v==="")return fallback;return ["true","1","yes","active"].includes(String(v).toLowerCase());}
