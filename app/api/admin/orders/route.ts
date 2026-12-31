@@ -50,11 +50,22 @@ export async function PATCH(req: NextRequest) {
     }
     if (body.delivery_partner_id === null || typeof body.delivery_partner_id === "string") {
       if (typeof body.delivery_partner_id === "string") {
-        const { data: partner, error: partnerError } = await db.from("delivery_partners").select("id").eq("id", body.delivery_partner_id).eq("active", true).maybeSingle();
+        const requestedPartnerId = body.delivery_partner_id.trim();
+        if (!requestedPartnerId) return NextResponse.json({ error: "Delivery Partner ID is empty" }, { status: 400 });
+        const { data: partner, error: partnerError } = await db
+          .from("delivery_partners")
+          .select("id, active")
+          .eq("id", requestedPartnerId)
+          .maybeSingle();
         if (partnerError) throw partnerError;
-        if (!partner) return NextResponse.json({ error: "Active delivery partner not found" }, { status: 400 });
+        if (!partner) return NextResponse.json({ error: "Selected Delivery Boy database mein nahi mila. Delivery Boy list refresh karke dobara assign karein." }, { status: 400 });
+        if (!partner.active) return NextResponse.json({ error: "Yeh Delivery Boy inactive hai. Active Delivery Boy select karein." }, { status: 400 });
+        // Always save the canonical primary key read from delivery_partners,
+        // rather than trusting a value posted by the browser.
+        updates.delivery_partner_id = partner.id;
+      } else {
+        updates.delivery_partner_id = null;
       }
-      updates.delivery_partner_id = body.delivery_partner_id;
     }
     if (!Object.keys(updates).length && typeof body.order_status !== "string") {
       return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
