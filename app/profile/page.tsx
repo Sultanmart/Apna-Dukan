@@ -140,6 +140,11 @@ export default function ProfilePage() {
       </> : <div className="space-y-3">
         <div className="rounded-xl bg-green-50 p-4 text-center"><p className="text-lg font-black text-green-800">{name || "Customer"}</p><p className="text-sm text-gray-600">{phone || email}</p></div>
         <button type="button" onClick={() => setEditing(true)} className="w-full rounded-lg bg-green-700 p-3 font-bold text-white">Edit Profile</button>
+        <a href="/orders" className="block rounded-lg border p-3 text-center font-bold text-green-800">My Orders / Order Tracking</a>
+        <a href="/" className="block rounded-lg border p-3 text-center font-bold">Continue Shopping</a>
+        <button onClick={logout} className="w-full rounded-lg border border-red-500 p-3 font-bold text-red-600">Logout</button>
+      </div>}
+      {message && <p className="mt-4 rounded-lg bg-green-50 p-3 text-center text-green-800">{message}</p>}
       </div>
     <BottomNav />
       </main>
