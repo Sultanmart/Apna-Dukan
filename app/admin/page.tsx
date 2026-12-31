@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 
 const ADMIN_EMAIL = "ashuraza456@gmail.com";
 
-type AdminOrder = { id:string; customer_name:string; phone:string; address:string; city:string; pincode:string; items:any[]; total_amount:number; total:number; payment_method:string; payment_status:string; order_status:string; delivery_partner_id:string|null; maps_link?:string; created_at:string };
+type AdminOrder = { id:string; customer_name:string; phone:string; address:string; city:string; pincode:string; items:any[]; total_amount:number; total:number; payment_method:string; payment_status:string; order_status:string; delivery_partner_id:string|null; delivery_partner_name?:string|null; delivery_partner_phone?:string|null; maps_link?:string; created_at:string };
 
 type Partner = {
   id: string;
