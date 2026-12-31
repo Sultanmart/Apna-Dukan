@@ -113,7 +113,7 @@ export async function PATCH(req: NextRequest) {
       .from("orders")
       .select("id, order_status")
       .eq("id", orderId)
-      .eq("delivery_partner_id", partner.id)
+      .eq("delivery_partner_id", partner.user_id)
       .maybeSingle();
 
     if (findError || !order) {
@@ -163,7 +163,7 @@ export async function PATCH(req: NextRequest) {
         .from("orders")
         .update(updates)
         .eq("id", orderId)
-        .eq("delivery_partner_id", partner.id)
+        .eq("delivery_partner_id", partner.user_id)
         .select("*")
         .single();
       if (updateError) {
@@ -175,7 +175,7 @@ export async function PATCH(req: NextRequest) {
         .from("orders")
         .select("*")
         .eq("id", orderId)
-        .eq("delivery_partner_id", partner.id)
+        .eq("delivery_partner_id", partner.user_id)
         .single();
       if (readError) {
         return NextResponse.json({ error: readError.message }, { status: 500 });
