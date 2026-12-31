@@ -19,9 +19,11 @@ export async function GET(req: NextRequest) {
   if (!(await isAdmin(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
   const { data, error } = await db.from("orders").select("*").order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const { data: partners, error: partnerError } = await db.from("delivery_partners").select("id,name,phone,active").eq("active", true).order("name");
+  const { data: partners, error: partnerError } = await db.from("delivery_partners").select("id,user_id,name,phone,active").eq("active", true).order("name");
   if (partnerError) return NextResponse.json({ error: partnerError.message }, { status: 500 });
-  return NextResponse.json({ orders: data || [], partners: partners || [] });
+  const partnerByProfileId = new Map((partners || []).filter((p:any)=>p.user_id).map((p:any)=>[String(p.user_id),p]));
+  const orders = (data || []).map((order:any)=>{const partner=order.delivery_partner_id?partnerByProfileId.get(String(order.delivery_partner_id)):null;return {...order,delivery_partner_name:partner?.name||null,delivery_partner_phone:partner?.phone||null};});
+  return NextResponse.json({ orders, partners: (partners || []).map((p:any)=>({...p,assignment_id:p.user_id})) });
 }
 export async function PATCH(req: NextRequest) {
   if (!(await isAdmin(req))) return NextResponse.json({ error: "Admin access denied" }, { status: 401 });
@@ -55,7 +57,7 @@ export async function PATCH(req: NextRequest) {
         const { data: partner, error: partnerError } = await db
           .from("delivery_partners")
           .select("id, user_id, active")
-          .eq("id", requestedPartnerId)
+          .eq("user_id", requestedPartnerId)
           .maybeSingle();
         if (partnerError) throw partnerError;
         if (!partner) return NextResponse.json({ error: "Selected Delivery Boy database mein nahi mila. Delivery Boy list refresh karke dobara assign karein." }, { status: 400 });
