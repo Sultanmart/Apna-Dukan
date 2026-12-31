@@ -2,9 +2,6 @@
 import { createClient } from "@supabase/supabase-js";
 
 // Public catalog data can be cached briefly to reduce repeat database reads.
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 function createCatalogReader() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -51,6 +48,8 @@ export async function GET() {
   let records: Record<string, string>[] = [];
   let sheetWarning = "";
 
+  const catalogReader = createCatalogReader();
+
   try {
     const sheetUrl = process.env.GOOGLE_SHEET_CSV_URL;
     if (sheetUrl) {
@@ -85,7 +84,7 @@ export async function GET() {
   const sheetBanners = records.filter((item) => item.type?.toLowerCase() === "banner" && active(item)).sort(sort);
 
   try {
-    const { data: managed, error } = await createCatalogReader()
+    const { data: managed, error } = await catalogReader
       .from("catalog_items")
       .select("id,type,data,active,sort")
       .eq("active", true)
@@ -134,7 +133,7 @@ export async function GET() {
     // Admin stores Gift Offer as a special banner row (_system_key=gift_offer).
     // The table-level active flag is intentionally false for this system row;
     // the actual ON/OFF setting lives inside data.enabled.
-    const { data: promotionRow, error: promotionError } = await createCatalogReader()
+    const { data: promotionRow, error: promotionError } = await catalogReader
       .from("catalog_items").select("data").eq("type", "banner")
       .filter("data->>_system_key", "eq", "gift_offer").maybeSingle();
     if (promotionError) throw promotionError;
@@ -151,7 +150,7 @@ export async function GET() {
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     }, {
       headers: {
-        "Cache-Control": "no-store, max-age=0",
+        "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
       },
     });
   } catch (error) {
