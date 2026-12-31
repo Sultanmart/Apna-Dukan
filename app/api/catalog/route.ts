@@ -103,36 +103,29 @@ export async function GET() {
     // Merge both sources without showing duplicate rows. Admin-managed entries
     // take priority when the same product/category/banner ID exists in the Sheet.
     const mergeById = (sheetItems: any[], adminItems: any[]) => {
-      // A product may be renamed in Admin while its Google Sheet row still has
-      // the old name. Match stable identifiers first (SKU / external sheet ID),
-      // and use the name only when no stable identifier exists.
-      const identifiers = (item: any) => [
-        item.sku,
-        item.external_id,
-        item.product_id,
-        item.id,
-      ].map((value) => String(value ?? "").trim().toLowerCase()).filter(Boolean);
       const merged: any[] = [];
-      const positions = new Map<string, number>();
-      const addOrReplace = (item: any) => {
-        const ids = identifiers(item);
-        const match = ids.map((key) => positions.get(key)).find((index) => index !== undefined);
-        const index = match ?? merged.length;
-        if (match === undefined) merged.push(item);
-        else merged[index] = item;
-        for (const key of ids) positions.set(key, index);
-        // Names are only a fallback for legacy rows that have no stable ID.
-        if (!ids.length) {
-          const nameKey = String(item.name ?? "").trim().toLowerCase();
-          if (nameKey) {
-            const nameMatch = positions.get("name:" + nameKey);
-            if (nameMatch !== undefined) merged[nameMatch] = item;
-            else positions.set("name:" + nameKey, index);
-          }
+      const idToIndex = new Map<string, number>();
+      const nameToIndex = new Map<string, number>();
+      const keys = (item: any) => [...new Set([
+        item.sku, item.external_id, item.product_id, item.id,
+      ].map(v => String(v ?? "").trim().toLowerCase()).filter(Boolean))];
+      const add = (item: any, prefer: boolean) => {
+        const ids = keys(item);
+        const name = String(item.name ?? "").trim().toLowerCase();
+        let index: number | undefined;
+        for (const key of ids) {
+          const found = idToIndex.get(key);
+          if (found !== undefined) { index = found; break; }
         }
+        if (index === undefined && name) index = nameToIndex.get(name);
+        if (index === undefined) index = merged.length;
+        if (index === merged.length) merged.push(item);
+        else if (prefer) merged[index] = item;
+        for (const key of ids) idToIndex.set(key, index);
+        if (name) nameToIndex.set(name, index);
       };
-      for (const item of sheetItems) addOrReplace(item);
-      for (const item of adminItems) addOrReplace(item);
+      for (const item of sheetItems) add(item, false);
+      for (const item of adminItems) add(item, true);
       return merged.sort(sort);
     };
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
