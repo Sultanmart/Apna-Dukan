@@ -14,7 +14,7 @@ type CartItem = Product & { quantity: number; subtotal: number };
 type GiftPromotion = { enabled?: boolean; min_order?: number; max_gift_value?: number; gifts?: string[] };
 
 const UPI_ID = "9559868648@ptaxis";
-const WHATSAPP_NUMBER = "919559868648";
+const WHATSAPP_NUMBER = "919559868648"; // India country code +91 + 9559868648
 const STORE_NAME = "Apna Dukan";
 const DELIVERY_CHARGE = 0;
 
@@ -218,9 +218,8 @@ export default function CheckoutPage() {
       `Payment: ${savedOrder.paymentMethod} (Pending confirmation)`,
       savedOrder.mapsLink ? `Location: ${savedOrder.mapsLink}` : "",
       "Thank you for shopping with Apna Dukan!",
-    ].filter(Boolean).join("\
-");
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    ].filter(Boolean).join("\n");
+    window.location.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   }
 
   if (loading) return <main className="min-h-screen grid place-items-center bg-gray-50"><p className="font-bold text-green-700">Checkout लोड हो रहा है...</p></main>;
