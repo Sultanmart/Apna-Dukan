@@ -16,22 +16,30 @@ async function authorized(req: NextRequest) {
   return !error && data.user?.email?.toLowerCase() === adminEmail;
 }
 function parseCSV(csv: string): string[][] {
-  const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
-  for(let i=0;i<csv.length;i++){const ch=csv[i];if(ch==='"'&&quoted&&csv[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===','&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&csv[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
+  const input=csv.replace(/^\\uFEFF/,"").replace(/\\0/g,"");
+  const firstLine=input.split(/\\r?\\n/,1)[0]||"";
+  const comma=(firstLine.match(/,/g)||[]).length;
+  const semicolon=(firstLine.match(/;/g)||[]).length;
+  const tab=(firstLine.match(/\\t/g)||[]).length;
+  const delimiter=tab>comma&&tab>semicolon?"\\t":semicolon>comma?";":",";
+  const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows;
 }
 function truth(v:unknown, fallback=true){if(v===undefined||v===null||v==="")return fallback;return ["true","1","yes","active"].includes(String(v).toLowerCase());}
 function mapRows(csv:string){
   if(csv.length>5_000_000)throw new Error("Sheet CSV 5 MB se bada hai. Sheet ko chhota karein.");
   if(/<html|<!doctype/i.test(csv.slice(0,500)))throw new Error("Google Sheet public CSV format mein nahi hai. Publish to web karke CSV link use karein.");
-  const rows=parseCSV(csv);if(rows.length<2)throw new Error("Sheet mein header aur kam se kam ek product row honi chahiye.");
-  const headers=rows[0].map(x=>x.trim().toLowerCase());
+  const rows=parseCSV(csv);
+  const headerIndex=rows.findIndex(r=>r.some(x=>["name","product name"].includes(x.trim().toLowerCase()))&&r.some(x=>["id","sku","product_id"].includes(x.trim().toLowerCase())));
+  if(headerIndex<0||rows.length<=headerIndex+1)throw new Error("CSV mein header aur kam se kam ek product row nahi mili. Google Sheets mein File > Share > Publish to web > Entire document/required tab > Comma-separated values (.csv) select karke naya published CSV link copy karein.");
+  const headers=rows[headerIndex].map(x=>x.trim().replace(/^\\uFEFF/,"").toLowerCase());
   if(!headers.includes("name"))throw new Error("Required column 'name' missing hai.");
-  const products=rows.slice(1).filter(r=>r.some(Boolean)).map((cells,i)=>{
+  const products=rows.slice(headerIndex+1).filter(r=>r.some(Boolean)).map((cells,i)=>{
     const raw=Object.fromEntries(headers.map((h,j)=>[h,cells[j]??""]));
     const number=(key:string,def=0)=>{const v=raw[key];return v===""||v===undefined?def:Number(v);};
     const name=String(raw.name||"").trim();
-    const item={...raw,name,category:String(raw.category||""),price:number("price"),mrp:number("mrp"),stock:number("stock"),discount:number("discount"),sort:number("sort",999),low_stock_limit:number("low_stock_limit",5),unit:String(raw.unit||"piece"),image:String(raw.image||""),description:String(raw.description||""),sku:String(raw.sku||"").trim(),barcode:String(raw.barcode||""),active:truth(raw.active),trending:truth(raw.trending,false)};
+    const item={...raw,name,category:String(raw.category||""),price:number("price"),mrp:number("mrp"),stock:number("stock"),discount:number("discount"),sort:number("sort",999),low_stock_limit:number("low_stock_limit",5),unit:String(raw.unit||"piece"),image:String(raw.image||""),description:String(raw.description||""),sku:String(raw.sku||raw.id||raw.product_id||"").trim(),external_id:String(raw.id||raw.product_id||raw.sku||"").trim(),barcode:String(raw.barcode||""),active:truth(raw.active),trending:truth(raw.trending,false)};
     if(!name)throw new Error("Row "+(i+2)+": name missing.");
     for(const key of ["price","mrp","stock","discount","sort","low_stock_limit"]){if(!Number.isFinite(item[key as keyof typeof item] as number)||(item[key as keyof typeof item] as number)<0)throw new Error("Row "+(i+2)+": "+key+" invalid.");}
     if(item.discount>100)throw new Error("Row "+(i+2)+": discount 100 se zyada nahi ho sakta.");
