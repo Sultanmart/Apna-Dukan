@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
     if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
     const { data: orders, error } = await db.from("orders").select("id,created_at,items,total,total_amount,payment_method,payment_status,status,order_status,delivery_partner_id,maps_link,customer_name,phone,address,city,pincode").eq("user_id", data.user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
-    return NextResponse.json({ orders: orders || [] });
+    const customerOrders = (orders || []).map((order: any) => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).filter((item: any) => item?.is_free_gift !== true && item?.product_id !== "free-gift") }));
+    return NextResponse.json({ orders: customerOrders });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Could not load orders" }, { status: 500 });
   }
