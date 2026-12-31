@@ -16,14 +16,14 @@ async function authorized(req: NextRequest) {
   return !error && data.user?.email?.toLowerCase() === adminEmail;
 }
 function parseCSV(csv: string): string[][] {
-  const input=csv.replace(/^\\uFEFF/,"").replace(/\\0/g,"");
-  const firstLine=input.split(/\\r?\\n/,1)[0]||"";
+  const input=csv.replace(/^\uFEFF/,"").replace(/\0/g,"");
+  const firstLine=input.split(/\r?\n/,1)[0]||"";
   const comma=(firstLine.match(/,/g)||[]).length;
   const semicolon=(firstLine.match(/;/g)||[]).length;
-  const tab=(firstLine.match(/\\t/g)||[]).length;
-  const delimiter=tab>comma&&tab>semicolon?"\\t":semicolon>comma?";":",";
+  const tab=(firstLine.match(/\t/g)||[]).length;
+  const delimiter=tab>comma&&tab>semicolon?"\t":semicolon>comma?";":",";
   const rows:string[][]=[];let row:string[]=[];let cell="";let quoted=false;
-  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'&&quoted&&input[i+1]==='"'){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\\r"&&input[i+1]==="\n")i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows;
 }
 function truth(v:unknown, fallback=true){if(v===undefined||v===null||v==="")return fallback;return ["true","1","yes","active"].includes(String(v).toLowerCase());}
@@ -33,7 +33,7 @@ function mapRows(csv:string){
   const rows=parseCSV(csv);
   const headerIndex=rows.findIndex(r=>r.some(x=>["name","product name"].includes(x.trim().toLowerCase()))&&r.some(x=>["id","sku","product_id"].includes(x.trim().toLowerCase())));
   if(headerIndex<0||rows.length<=headerIndex+1)throw new Error("CSV mein header aur kam se kam ek product row nahi mili. Google Sheets mein File > Share > Publish to web > Entire document/required tab > Comma-separated values (.csv) select karke naya published CSV link copy karein.");
-  const headers=rows[headerIndex].map(x=>x.trim().replace(/^\\uFEFF/,"").toLowerCase());
+  const headers=rows[headerIndex].map(x=>x.trim().replace(/^\uFEFF/,"").toLowerCase());
   if(!headers.includes("name"))throw new Error("Required column 'name' missing hai.");
   const products=rows.slice(headerIndex+1).filter(r=>r.some(Boolean)).map((cells,i)=>{
     const raw=Object.fromEntries(headers.map((h,j)=>[h,cells[j]??""]));
