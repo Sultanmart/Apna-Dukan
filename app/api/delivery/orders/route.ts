@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
     const { data: orders, error } = await supabaseAdmin
       .from("orders")
       .select("*")
-      .eq("delivery_partner_id", partner.id)
+      .eq("delivery_partner_id", partner.user_id)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -125,8 +125,9 @@ export async function PATCH(req: NextRequest) {
 
     if (allowedStatuses.includes(newStatus)) {
       const statusOrder = ["Accepted", "Picked Up", "Out for Delivery", "Delivered"];
-      const currentIndex = statusOrder.indexOf(String(order.order_status || ""));
-      const requestedIndex = statusOrder.indexOf(String(newStatus));
+      const normalizeStatus = (value: unknown) => String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+      const currentIndex = statusOrder.findIndex(s => normalizeStatus(s) === normalizeStatus(order.order_status));
+      const requestedIndex = statusOrder.findIndex(s => normalizeStatus(s) === normalizeStatus(newStatus));
 
       // Delivery progress is one-way: completed/current steps cannot be clicked again,
       // and future steps cannot be skipped.
