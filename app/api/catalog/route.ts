@@ -130,22 +130,10 @@ export async function GET() {
     const adminProducts = managedRecords.filter((x: any) => x.type === "product");
     const adminCategories = managedRecords.filter((x: any) => x.type === "category");
     const adminBanners = managedRecords.filter((x: any) => x.type === "banner" && x._system_key !== "gift_offer");
-    // Admin stores Gift Offer as a special banner row (_system_key=gift_offer).
-    // The table-level active flag is intentionally false for this system row;
-    // the actual ON/OFF setting lives inside data.enabled.
-    const { data: promotionRow, error: promotionError } = await catalogReader
-      .from("catalog_items").select("data").eq("type", "banner")
-      .filter("data->>_system_key", "eq", "gift_offer").maybeSingle();
-    if (promotionError) throw promotionError;
-    const promotion = promotionRow?.data
-      ? { ...promotionRow.data, enabled: promotionRow.data.enabled === true }
-      : { enabled: false, min_order: 500, max_gift_value: 10, gifts: [] };
-
     return Response.json({
       products: mergeById(sheetProducts, adminProducts),
       categories: mergeById(sheetCategories, adminCategories),
       banners: mergeById(sheetBanners, adminBanners),
-      promotion,
       source: { googleSheet: records.length > 0, adminCatalog: true },
       ...(sheetWarning ? { warning: "Google Sheet unavailable; admin catalog is still active." } : {}),
     }, {
