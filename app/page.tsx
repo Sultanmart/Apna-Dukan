@@ -288,7 +288,7 @@ export default function Home() {
     const discount = Number(product.discount || 0);
 
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-3 shadow-sm transition hover:shadow-md">
+      <div className="relative overflow-hidden rounded-xl border border-gray-100 bg-white p-2 sm:rounded-2xl sm:p-3 shadow-sm transition hover:shadow-md">
 
         {discount > 0 && (
           <span className="absolute left-2 top-2 z-10 rounded-md bg-green-600 px-2 py-1 text-xs font-bold text-white">
@@ -296,7 +296,7 @@ export default function Home() {
           </span>
         )}
 
-        <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl bg-green-50">
+        <div className="flex h-24 items-center justify-center overflow-hidden rounded-lg bg-green-50 sm:h-36 sm:rounded-xl">
           {product.image ? (
             <img
               src={product.image}
@@ -310,7 +310,7 @@ export default function Home() {
           )}
         </div>
 
-        <h3 className="mt-3 line-clamp-2 min-h-12 font-bold">
+        <h3 className="mt-2 line-clamp-2 min-h-10 text-sm font-bold sm:mt-3 sm:min-h-12 sm:text-base">
           {localized(product, "name", product.name)}
         </h3>
 
@@ -319,7 +319,7 @@ export default function Home() {
         </p>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-lg font-black">
+          <span className="text-base font-black sm:text-lg">
             {money(price)}
           </span>
 
@@ -610,7 +610,7 @@ export default function Home() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {trendingProducts.map((product) => renderProductCard(product))}
             </div>
           </section>
@@ -640,7 +640,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-label="Loading products">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-label="Loading products">
               {Array.from({ length: 10 }, (_, index) => (
                 <div key={index} className="animate-pulse rounded-2xl border border-gray-100 bg-white p-3">
                   <div className="h-36 rounded-xl bg-gray-100" />
@@ -661,7 +661,7 @@ export default function Home() {
               </button>
             </div>
           ) : filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {filteredProducts.map((product) => renderProductCard(product))}
             </div>
           ) : (
