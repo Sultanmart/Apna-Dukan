@@ -69,14 +69,36 @@ export default function CatalogAdminPage() {
  useEffect(()=>{setSheetUrl(localStorage.getItem("apna-dukan-google-sheet-url")||"");},[]);
  useEffect(()=>{(async()=>{const {data}=await supabase.auth.getSession();if(!data.session){location.href="/admin";return;}if(data.session.user.email?.toLowerCase()!=="ashuraza456@gmail.com"){setError("Admin access only");return;}setToken(data.session.access_token);try{await load(data.session.access_token);}catch(e:any){setError(e.message);}})();},[]);
  function edit(item:Item){setEditing(item.id);setForm({...empty,...item.data,__editing_id:item.id,type:item.type,stock:String(item.data.stock??0),price:String(item.data.price??""),mrp:String(item.data.mrp??""),sort:String(item.sort??999)});setView(item.type==="product"?"products":item.type==="category"?"categories":"banners");window.scrollTo({top:0,behavior:"smooth"});}
+ async function compressCatalogImage(file:File):Promise<File>{
+  if(!file.type.startsWith("image/"))throw new Error("Please select a valid image.");
+  if(file.type==="image/gif")throw new Error("GIF upload ke bajay JPG, PNG ya WEBP image use karein.");
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Sirf JPG, PNG ya WEBP image upload karein.");
+  const bitmap=await createImageBitmap(file);
+  try{
+   const maxSide=view==="banners"?1800:1200;
+   const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+   canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   const ctx=canvas.getContext("2d");
+   if(!ctx)throw new Error("Image compression start nahi ho paya.");
+   ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Image compress nahi ho payi.")),"image/webp",0.78));
+   const base=(file.name.replace(/\\.[^.]+$/,"")||"image").replace(/[^a-zA-Z0-9_-]/g,"-");
+   return new File([blob],base+".webp",{type:"image/webp",lastModified:Date.now()});
+  }finally{bitmap.close();}
+ }
  async function uploadImage(file:File){
   setBusy(true);setError("");setMessage("");
   try{
-   const body=new FormData();body.append("file",file);
+   const optimized=await compressCatalogImage(file);
+   const body=new FormData();body.append("file",optimized);
    const response=await fetch("/api/admin/catalog/upload",{method:"POST",headers:{Authorization:"Bearer "+token},body});
    const result=await response.json();if(!response.ok)throw new Error(result.error||"Image upload failed");
    setForm((current:any)=>({...current,image:result.url}));
-   setMessage("Image upload ho gayi. Ab Save/Update karein.");
+   const kb=Math.max(1,Math.round(optimized.size/1024));
+   setMessage("Image compress hokar upload ho gayi ("+kb+" KB). Ab Save/Update karein.");
   }catch(e:any){setError(e.message||"Image upload failed");}
   finally{setBusy(false);}
  }
@@ -168,7 +190,7 @@ export default function CatalogAdminPage() {
       {view!=="products"&&<p className="rounded-xl border bg-slate-50 p-3 text-sm font-bold text-slate-600">{view==="categories"?"Category item":"Homepage banner / slider item"}</p>}
       <input className="rounded-xl border p-3" placeholder={view==="banners"?"Slide Heading":view==="categories"?"Category Name":"Product Name"} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/>
       {view==="products"&&<><input className="rounded-xl border p-3" placeholder="Category Name" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}/><input className="rounded-xl border p-3" placeholder="SKU / Item Code" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="Selling Price (₹)" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" step="0.01" placeholder="MRP (₹)" value={form.mrp} onChange={e=>setForm({...form,mrp:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" placeholder="Stock Quantity" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/><select className="rounded-xl border p-3" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}>{units.map(u=><option key={u} value={u}>{u}</option>)}</select><input className="rounded-xl border p-3" type="number" min="0" placeholder="Low Stock Alert Limit" value={form.low_stock_limit} onChange={e=>setForm({...form,low_stock_limit:e.target.value})}/><input className="rounded-xl border p-3" type="number" min="0" max="100" placeholder="Discount %" value={form.discount} onChange={e=>setForm({...form,discount:e.target.value})}/><input className="rounded-xl border p-3" placeholder="Barcode (optional)" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})}/></>}
-      <div className="grid gap-3 md:col-span-2 md:grid-cols-2"><input className="rounded-xl border p-3" placeholder="Image URL (https://...)" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/><label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800">{busy?"Uploading...":"↑ Upload Image (JPG, PNG, WEBP)" }<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadImage(file);e.currentTarget.value="";}}/></label></div>
+      <div className="grid gap-3 md:col-span-2 md:grid-cols-2"><input className="rounded-xl border p-3" placeholder="Image URL (https://...)" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/><label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800">{busy?"Uploading...":"↑ Upload Image (JPG, PNG, WEBP)" }<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadImage(file);e.currentTarget.value="";}}/></label></div>
       {form.image&&<div className="md:col-span-2"><p className="mb-2 text-xs font-bold text-slate-500">IMAGE PREVIEW</p><img src={form.image} alt="Product preview" className="h-32 w-32 rounded-xl border bg-slate-50 object-contain" onError={e=>{e.currentTarget.style.display="none";}} onLoad={e=>{e.currentTarget.style.display="block";}}/></div>}
       <textarea className="rounded-xl border p-3 md:col-span-2" placeholder="Description / Details" rows={3} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
       {view==="banners"&&<input className="rounded-xl border p-3 md:col-span-2" placeholder="Slide click link (e.g. /)" value={form.link} onChange={e=>setForm({...form,link:e.target.value})}/>}
