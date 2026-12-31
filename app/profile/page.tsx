@@ -16,6 +16,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -81,6 +82,7 @@ export default function ProfilePage() {
           My Profile
         </h1>
 
+        {editing ? <>
         <form onSubmit={saveProfile} className="space-y-4">
           <div>
             <label className="font-semibold">Full Name</label>
@@ -134,33 +136,10 @@ export default function ProfilePage() {
             {saving ? "Saving..." : "Save Changes"}
           </button>
         </form>
-
-        {message && (
-          <p className="mt-4 rounded-lg bg-green-50 p-3 text-center text-green-800">
-            {message}
-          </p>
-        )}
-
-        <a
-          href="/orders"
-          className="mt-4 block rounded-lg bg-green-50 p-3 text-center font-bold text-green-800"
-        >
-          My Orders / Order Tracking
-        </a>
-
-        <a
-          href="/"
-          className="mt-3 block rounded-lg border p-3 text-center font-bold"
-        >
-          Back to Home
-        </a>
-
-        <button
-          onClick={logout}
-          className="mt-3 w-full rounded-lg border border-red-500 p-3 font-bold text-red-600"
-        >
-          Logout
-        </button>
+        <button type="button" onClick={() => { setEditing(false); setMessage(""); }} className="mt-3 w-full rounded-lg border p-3 font-bold text-gray-700">Back to Profile</button>
+      </> : <div className="space-y-3">
+        <div className="rounded-xl bg-green-50 p-4 text-center"><p className="text-lg font-black text-green-800">{name || "Customer"}</p><p className="text-sm text-gray-600">{phone || email}</p></div>
+        <button type="button" onClick={() => setEditing(true)} className="w-full rounded-lg bg-green-700 p-3 font-bold text-white">Edit Profile</button>
       </div>
     <BottomNav />
       </main>
