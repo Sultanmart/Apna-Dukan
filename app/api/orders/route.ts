@@ -151,7 +151,6 @@ export async function POST(req: NextRequest) {
       safeItems.push({ product_id: String(product.id || requestedId), name: String(product.name || "Product"), category: String(product.category || ""),
         image: String(product.image || ""), price, mrp, quantity: qty, subtotal: line });
     }
-    let freeGift: { name: string; value: number } | null = null;
     const { data: promotionRows, error: promotionError } = await db
       .from("catalog_items").select("data,active").eq("type", "banner").limit(100);
     if (promotionError) throw promotionError;
@@ -178,7 +177,6 @@ export async function POST(req: NextRequest) {
           gift.name && Number.isFinite(gift.value) && gift.value >= 0 && gift.value <= maxGiftValue
         );
       if (selectedGift) {
-        freeGift = selectedGift;
         safeItems.push({
           product_id: "free-gift", name: selectedGift.name + " (FREE GIFT)", category: "Free Gift",
           image: "", price: 0, mrp: selectedGift.value, quantity: 1, subtotal: 0, is_free_gift: true,
