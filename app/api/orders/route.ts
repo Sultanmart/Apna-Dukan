@@ -167,14 +167,17 @@ export async function POST(req: NextRequest) {
     if (promotion?.enabled === true && Number.isFinite(threshold) && threshold >= 0 &&
         Number.isFinite(maxGiftValue) && maxGiftValue >= 0 && subtotal >= threshold &&
         Array.isArray(promotion.gifts)) {
-      const eligibleGifts = promotion.gifts.map((entry: any) => {
-        const [giftName, rawValue] = String(entry).split("|");
-        return { name: String(giftName || "").trim(), value: Number(rawValue) };
-      }).filter((gift: { name: string; value: number }) =>
-        gift.name && Number.isFinite(gift.value) && gift.value >= 0 && gift.value <= maxGiftValue
-      );
-      if (eligibleGifts.length) {
-        const selectedGift = eligibleGifts[Math.floor(Math.random() * eligibleGifts.length)];
+      const selectedEntry = String(promotion.selected_gift || "").trim();
+      const selectedGift = promotion.gifts
+        .filter((entry: any) => String(entry).trim() === selectedEntry)
+        .map((entry: any) => {
+          const [giftName, rawValue] = String(entry).split("|");
+          return { name: String(giftName || "").trim(), value: Number(rawValue) };
+        })
+        .find((gift: { name: string; value: number }) =>
+          gift.name && Number.isFinite(gift.value) && gift.value >= 0 && gift.value <= maxGiftValue
+        );
+      if (selectedGift) {
         freeGift = selectedGift;
         safeItems.push({
           product_id: "free-gift", name: selectedGift.name + " (FREE GIFT)", category: "Free Gift",
