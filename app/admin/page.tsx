@@ -106,10 +106,23 @@ export default function AdminPage() {
   async function updateOrder(orderId: string, patch: Record<string, string | null>) {
     setOrderBusy(orderId); setError(""); setMessage("");
     try {
-      const response = await fetch("/api/admin/orders", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ orderId, ...patch }) });
+      // Always use the latest Supabase session token; the token captured at login
+      // can expire while the admin dashboard stays open.
+      let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      let session = sessionData.session;
+      if (!session) throw new Error("Admin session expire ho gayi. Dobara login karein.");
+      if (session.expires_at && session.expires_at * 1000 <= Date.now() + 60_000) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session) throw new Error("Admin session refresh nahi hui. Dobara login karein.");
+        session = refreshed.data.session;
+      }
+      const currentToken = session.access_token;
+      setToken(currentToken);
+      const response = await fetch("/api/admin/orders", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` }, body: JSON.stringify({ orderId, ...patch }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Order update failed");
-      await loadOrders(token); setMessage("Order update ho gaya.");
+      await loadOrders(currentToken); setMessage("Order update ho gaya.");
     } catch (err: any) { setError(err.message || "Update failed"); }
     finally { setOrderBusy(""); }
   }
