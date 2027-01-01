@@ -13,6 +13,24 @@ export default function DeliveryPage() {
   const videoRef=useRef<HTMLVideoElement|null>(null); const scanTimer=useRef<ReturnType<typeof setInterval>|null>(null); const cameraStream=useRef<MediaStream|null>(null); const [scanOpen,setScanOpen]=useState(false); const [scanCode,setScanCode]=useState(""); const [scanError,setScanError]=useState(""); const [scannedOrder,setScannedOrder]=useState<Order|null>(null);
   const load=useCallback(async(t:string)=>{ const r=await fetch("/api/delivery/orders",{headers:{Authorization:"Bearer "+t},cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"Orders load nahi hue"); setPartner(d.partner); setOrders(d.orders||[]); },[]);
   useEffect(() => {
+    const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
+    setIsInstalled(installed);
+    const onPrompt = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
+    const onInstalled = () => { setIsInstalled(true); setInstallPrompt(null); };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+  async function installDeliveryApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice?.outcome === "accepted") setInstallPrompt(null);
+  }
+  useEffect(() => {
     const link = document.createElement("link");
     link.rel = "manifest";
     link.href = "/delivery/manifest.webmanifest";
