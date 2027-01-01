@@ -1,5 +1,5 @@
-const CACHE_NAME = "apna-dukan-v2";
-const APP_SHELL = ["/", "/manifest.json"];
+const CACHE_NAME = "apna-dukan-v3";
+const APP_SHELL = ["/", "/manifest.json", "/delivery/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
