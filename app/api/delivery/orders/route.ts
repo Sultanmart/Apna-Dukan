@@ -34,14 +34,46 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
     return { error: "Invalid login session", status: 401 };
   }
 
-  const { data: partner, error: partnerError } = await supabaseAdmin
+  const partnerSelect = "id, user_id, name, phone, active";
+
+  // Primary lookup: the delivery partner row should reference the authenticated
+  // Supabase profile ID.
+  const { data: partnerByUser, error: userLookupError } = await supabaseAdmin
     .from("delivery_partners")
-    .select("id, user_id, name, phone, active")
+    .select(partnerSelect)
     .eq("user_id", authData.user.id)
     .maybeSingle();
 
-  if (partnerError || !partner) {
-    return { error: "Delivery account not found", status: 403 };
+  if (userLookupError) {
+    return { error: userLookupError.message, status: 500 };
+  }
+
+  // Older delivery accounts may have been created before user_id was linked
+  // correctly. Safely recover only by the exact phone encoded in the
+  // authenticated delivery login email / auth metadata.
+  let partner = partnerByUser;
+  if (!partner) {
+    const email = String(authData.user.email || "").toLowerCase();
+    const emailMatch = email.match(/^([6-9]\\d{9})@delivery\\.apnadukan\\.local$/);
+    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\\D/g, "");
+    const loginPhone = emailMatch?.[1] || metadataPhone;
+
+    if (loginPhone && /^[6-9]\\d{9}$/.test(loginPhone)) {
+      const { data: partnerByPhone, error: phoneLookupError } = await supabaseAdmin
+        .from("delivery_partners")
+        .select(partnerSelect)
+        .eq("phone", loginPhone)
+        .maybeSingle();
+
+      if (phoneLookupError) {
+        return { error: phoneLookupError.message, status: 500 };
+      }
+      partner = partnerByPhone;
+    }
+  }
+
+  if (!partner) {
+    return { error: "Delivery account not found. Admin se is mobile number ka delivery account verify karwayein.", status: 403 };
   }
 
   if (!partner.active) {
