@@ -16,7 +16,21 @@ export async function GET(req: NextRequest) {
     if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
     const { data: orders, error } = await db.from("orders").select("id,created_at,items,total,total_amount,payment_method,payment_status,status,order_status,delivery_partner_id,maps_link,customer_name,phone,address,city,pincode").eq("user_id", data.user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
-    const customerOrders = (orders || []).map((order: any) => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).filter((item: any) => item?.is_free_gift !== true && item?.product_id !== "free-gift") }));
+    const partnerIds = [...new Set((orders || []).map((order: any) => order.delivery_partner_id).filter(Boolean).map(String))];
+    const { data: partners, error: partnerError } = partnerIds.length
+      ? await db.from("delivery_partners").select("user_id,name,phone,active").in("user_id", partnerIds)
+      : { data: [], error: null };
+    if (partnerError) throw partnerError;
+    const partnerMap = new Map((partners || []).map((partner: any) => [String(partner.user_id), partner]));
+    const customerOrders = (orders || []).map((order: any) => {
+      const partner: any = order.delivery_partner_id ? partnerMap.get(String(order.delivery_partner_id)) : null;
+      return {
+        ...order,
+        delivery_partner_name: partner?.active ? partner.name : null,
+        delivery_partner_phone: partner?.active ? partner.phone : null,
+        items: (Array.isArray(order.items) ? order.items : []).filter((item: any) => item?.is_free_gift !== true && item?.product_id !== "free-gift"),
+      };
+    });
     return NextResponse.json({ orders: customerOrders });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Could not load orders" }, { status: 500 });
