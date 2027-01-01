@@ -10,9 +10,6 @@ const supabaseAdmin = createClient(
 );
 
 const allowedStatuses = [
-  "Accepted",
-  "Picked Up",
-  "Out for Delivery",
   "Delivered",
 ];
 
@@ -118,6 +115,7 @@ export async function PATCH(req: NextRequest) {
     const orderId = body.orderId;
     const newStatus = body.status;
     const newPaymentStatus = body.payment_status;
+    const newPaymentMethod = body.payment_method;
 
     if (!orderId || (!allowedStatuses.includes(newStatus) &&
       !["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase()))) {
@@ -130,7 +128,7 @@ export async function PATCH(req: NextRequest) {
     // Confirm that this order is assigned to the logged-in delivery partner.
     const { data: order, error: findError } = await supabaseAdmin
       .from("orders")
-      .select("id, order_status")
+      .select("id, order_status, payment_status")
       .eq("id", orderId)
       .eq("delivery_partner_id", partner.user_id)
       .maybeSingle();
@@ -142,39 +140,17 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (allowedStatuses.includes(newStatus)) {
-      const statusOrder = ["Accepted", "Picked Up", "Out for Delivery", "Delivered"];
-      const normalizeStatus = (value: unknown) => String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-      const currentIndex = statusOrder.findIndex(s => normalizeStatus(s) === normalizeStatus(order.order_status));
-      const requestedIndex = statusOrder.findIndex(s => normalizeStatus(s) === normalizeStatus(newStatus));
-
-      // Delivery progress is one-way: completed/current steps cannot be clicked again,
-      // and future steps cannot be skipped.
-      if (requestedIndex !== currentIndex + 1) {
-        return NextResponse.json(
-          { error: currentIndex >= requestedIndex
-              ? "Yeh status pehle hi complete ho chuka hai."
-              : "Pehle pichhla delivery step complete karein." },
-          { status: 409 }
-        );
-      }
-
-      const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc(
-        "set_order_status_with_inventory",
-        { p_order_id: String(orderId), p_new_status: newStatus }
-      );
-      if (inventoryError) {
-        return NextResponse.json({ error: inventoryError.message }, { status: 500 });
-      }
-      if (inventoryResult?.error) {
-        return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
-      }
+    if (newStatus === "Delivered") {
+      if (String(order.order_status || "").toLowerCase() !== "accepted") return NextResponse.json({ error: "Order ko pehle Admin accept kare." }, { status: 409 });
+      if (String(newPaymentStatus || "").toLowerCase() !== "paid" || !["COD","Online"].includes(String(newPaymentMethod || ""))) return NextResponse.json({ error: "COD ya Online payment confirm karein." }, { status: 400 });
+      const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc("set_order_status_with_inventory", { p_order_id: String(orderId), p_new_status: "Delivered" });
+      if (inventoryError) return NextResponse.json({ error: inventoryError.message }, { status: 500 });
+      if (inventoryResult?.error) return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
     }
 
     const updates: Record<string, string> = {};
-    if (["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase())) {
-      updates.payment_status = String(newPaymentStatus).toLowerCase();
-    }
+    if (String(newPaymentStatus || "").toLowerCase() === "paid") updates.payment_status = "paid";
+    if (["COD","Online"].includes(String(newPaymentMethod || ""))) updates.payment_method = String(newPaymentMethod);
 
     let updatedOrder: any = null;
     if (Object.keys(updates).length) {
