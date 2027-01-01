@@ -145,7 +145,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (!allowedStatuses.includes(newStatus) &&
-      !["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase()))) {
+      !["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase())) {
       return NextResponse.json(
         { error: "Invalid order ID, order status or payment status" },
         { status: 400 }
