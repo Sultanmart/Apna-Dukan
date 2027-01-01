@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.orderId || "");
     if (!id) return NextResponse.json({ error: "Order ID required" }, { status: 400 });
     const updates: Record<string, unknown> = {};
-    const allowedStatuses = ["pending", "Accepted", "Picked Up", "Out for Delivery", "Delivered", "Cancelled"];
+    const allowedStatuses = ["pending", "Accepted", "Delivered", "Cancelled"];
     if (typeof body.order_status === "string") {
       if (!allowedStatuses.includes(body.order_status)) return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
       // Inventory deduction/restoration and order status update run atomically in PostgreSQL.
@@ -46,6 +46,7 @@ export async function PATCH(req: NextRequest) {
       }
       // Keep legacy constrained `status` column unchanged; UI reads order_status first.
     }
+    if (typeof body.payment_method === "string") { if (!["COD","Online"].includes(body.payment_method)) return NextResponse.json({ error: "Invalid payment method" }, { status: 400 }); updates.payment_method = body.payment_method; }
     if (typeof body.payment_status === "string") {
       if (!["pending", "paid", "failed"].includes(body.payment_status.toLowerCase())) return NextResponse.json({ error: "Invalid payment status" }, { status: 400 });
       updates.payment_status = body.payment_status.toLowerCase();
