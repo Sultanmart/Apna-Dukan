@@ -32,20 +32,22 @@ export async function GET(req: NextRequest) {
     const codDue = codOrders.reduce((sum: number, o: any) => sum + Number(o.total_amount ?? o.total ?? 0), 0);
     const partnerDeposits = (deposits || []).filter((d: any) => String(d.partner_user_id) === String(partner.user_id));
     const deposited = partnerDeposits.reduce((sum: number, d: any) => sum + Number(d.amount || 0), 0);
-    const daily = new Map<string, { date: string; cod: number; delivered: number; cancelled: number }>();
+    const daily = new Map<string, { date: string; cod: number; online: number; delivered: number; cancelled: number }>();
     for (const o of assigned) {
       const dateValue = String(o.order_status).toLowerCase() === "delivered" ? (o.delivered_at || o.created_at) : o.created_at;
       const date = String(dateValue || "").slice(0, 10);
       if (!date) continue;
-      const row = daily.get(date) || { date, cod: 0, delivered: 0, cancelled: 0 };
+      const row = daily.get(date) || { date, cod: 0, online: 0, delivered: 0, cancelled: 0 };
       if (String(o.order_status).toLowerCase() === "delivered") {
         row.delivered++;
         if (String(o.payment_status).toLowerCase() === "paid" && String(o.payment_method).toLowerCase() === "cod") row.cod += Number(o.total_amount ?? o.total ?? 0);
+        if (String(o.payment_status).toLowerCase() === "paid" && ["online", "upi", "prepaid"].includes(String(o.payment_method).toLowerCase())) row.online += Number(o.total_amount ?? o.total ?? 0);
       }
       if (String(o.order_status).toLowerCase() === "cancelled") row.cancelled++;
       daily.set(date, row);
     }
-    return { ...partner, cod_due: codDue, deposited, balance: codDue - deposited, cancelled, daily: [...daily.values()].sort((a,b)=>b.date.localeCompare(a.date)) };
+    const onlinePaid = assigned.filter((o: any) => String(o.order_status).toLowerCase() === "delivered" && String(o.payment_status).toLowerCase() === "paid" && ["online", "upi", "prepaid"].includes(String(o.payment_method).toLowerCase())).reduce((sum: number, o: any) => sum + Number(o.total_amount ?? o.total ?? 0), 0);
+    return { ...partner, cod_due: codDue, online_paid: onlinePaid, deposited, balance: codDue - deposited, cancelled, daily: [...daily.values()].sort((a,b)=>b.date.localeCompare(a.date)) };
   });
   return NextResponse.json({ summary });
 }
