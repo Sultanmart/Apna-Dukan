@@ -25,10 +25,12 @@ export default function DeliveryPage() {
     };
   }, []);
   async function installDeliveryApp() {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice?.outcome === "accepted") setInstallPrompt(null);
+    if (!installPrompt) { setShowInstallHelp(true); return; }
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice?.outcome === "accepted") { setInstallPrompt(null); setShowInstallHelp(false); }
+    } catch { setShowInstallHelp(true); }
   }
   useEffect(() => {
     const link = document.createElement("link");
