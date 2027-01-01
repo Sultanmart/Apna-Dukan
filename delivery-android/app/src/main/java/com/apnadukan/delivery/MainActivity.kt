@@ -1,15 +1,14 @@
 package com.apnadukan.delivery
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private lateinit var web: WebView
     private val startUrl = "https://apna-dukan-beta.vercel.app/delivery-login"
 
@@ -27,16 +26,14 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                val scheme = uri.scheme ?: return false
-                if (scheme == "https" || scheme == "http") return false
+                if (uri.host == "apna-dukan-beta.vercel.app" && (uri.scheme == "https" || uri.scheme == "http")) return false
                 return try {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     true
                 } catch (_: Exception) { true }
             }
         }
-        if (savedInstanceState == null) web.loadUrl(startUrl)
-        else web.restoreState(savedInstanceState)
+        if (savedInstanceState == null) web.loadUrl(startUrl) else web.restoreState(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -46,8 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::web.isInitialized && web.canGoBack()) web.goBack()
-        else super.onBackPressed()
+        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
     override fun onDestroy() {
