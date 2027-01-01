@@ -36,22 +36,53 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
 
   const partnerSelect = "id, user_id, name, phone, active";
 
-  // Primary lookup: the delivery partner row should reference the authenticated
-  // Supabase profile ID.
+  // Resolve the delivery account by the authenticated profile first.
   const { data: partnerByUser, error: userLookupError } = await supabaseAdmin
     .from("delivery_partners")
     .select(partnerSelect)
     .eq("user_id", authData.user.id)
     .maybeSingle();
 
-  if (userLookupError) {
-    return { error: userLookupError.message, status: 500 };
+  if (userLookupError) return { error: userLookupError.message, status: 500 };
+
+  // Legacy accounts may have an old/missing user_id. Recover by the exact
+  // delivery login phone, then relink the partner row to this authenticated
+  // profile so future Admin assignments and Delivery lookups use one ID.
+  let partner = partnerByUser;
+  if (!partner) {
+    const email = String(authData.user.email || "").toLowerCase();
+    const emailMatch = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/);
+    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
+    const loginPhone = emailMatch?.[1] || metadataPhone;
+    if (loginPhone && /^[6-9]\d{9}$/.test(loginPhone)) {
+      const { data: partnerByPhone, error: phoneLookupError } = await supabaseAdmin
+        .from("delivery_partners")
+        .select(partnerSelect)
+        .eq("phone", loginPhone)
+        .maybeSingle();
+      if (phoneLookupError) return { error: phoneLookupError.message, status: 500 };
+      if (partnerByPhone) {
+        const oldUserId = partnerByPhone.user_id;
+        const { data: relinked, error: relinkError } = await supabaseAdmin
+          .from("delivery_partners")
+          .update({ user_id: authData.user.id })
+          .eq("id", partnerByPhone.id)
+          .select(partnerSelect)
+          .single();
+        if (relinkError) return { error: "Delivery account mila, lekin profile link repair nahi hua: " + relinkError.message, status: 500 };
+        partner = relinked;
+        if (oldUserId && oldUserId !== authData.user.id) {
+          // Preserve any orders previously assigned to this partner's stale ID.
+          const { error: reassignmentError } = await supabaseAdmin
+            .from("orders")
+            .update({ delivery_partner_id: authData.user.id })
+            .eq("delivery_partner_id", oldUserId);
+          if (reassignmentError) return { error: "Delivery profile repair hua, lekin purane orders relink nahi hue: " + reassignmentError.message, status: 500 };
+        }
+      }
+    }
   }
 
-  // Older delivery accounts may have been created before user_id was linked
-  // correctly. Safely recover only by the exact phone encoded in the
-  // authenticated delivery login email / auth metadata.
-  let partner = partnerByUser;
   if (!partner) {
     const email = String(authData.user.email || "").toLowerCase();
     const emailMatch = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/);
