@@ -12,6 +12,13 @@ export default function DeliveryPage() {
   const [busy,setBusy]=useState(""); const [error,setError]=useState(""); const [message,setMessage]=useState(""); const [tab,setTab]=useState<"active"|"completed">("active");
   const videoRef=useRef<HTMLVideoElement|null>(null); const scanTimer=useRef<ReturnType<typeof setInterval>|null>(null); const cameraStream=useRef<MediaStream|null>(null); const [scanOpen,setScanOpen]=useState(false); const [scanCode,setScanCode]=useState(""); const [scanError,setScanError]=useState(""); const [scannedOrder,setScannedOrder]=useState<Order|null>(null);
   const load=useCallback(async(t:string)=>{ const r=await fetch("/api/delivery/orders",{headers:{Authorization:"Bearer "+t},cache:"no-store"}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"Orders load nahi hue"); setPartner(d.partner); setOrders(d.orders||[]); },[]);
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.rel = "manifest";
+    link.href = "/delivery/manifest.webmanifest";
+    document.head.appendChild(link);
+    return () => { link.remove(); };
+  }, []);
   useEffect(()=>{let alive=true;let timer:ReturnType<typeof setInterval>|undefined;(async()=>{try{const {data}=await supabase.auth.getSession(); if(!data.session){window.location.href="/delivery-login";return;} const t=data.session.access_token; if(!alive)return;setToken(t);await load(t);timer=setInterval(()=>{if(alive)void load(t).catch(e=>setError(e instanceof Error?e.message:"Orders refresh nahi hue."));},8000);}catch(e){if(alive)setError(e instanceof Error?e.message:"Error");}finally{if(alive)setLoading(false);}})();return()=>{alive=false;if(timer)clearInterval(timer);};},[load]);
   async function update(id:string, patch:Record<string,string>){setBusy(id);setError("");setMessage("");try{const r=await fetch("/api/delivery/orders",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({orderId:id,...patch})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Update failed");await load(token);setMessage("Order update ho gaya.");}catch(e){setError(e instanceof Error?e.message:"Update failed");}finally{setBusy("");}}
   function stopScanner(){if(scanTimer.current)clearInterval(scanTimer.current);scanTimer.current=null;cameraStream.current?.getTracks().forEach(track=>track.stop());cameraStream.current=null;setScanOpen(false);}
