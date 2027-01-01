@@ -176,6 +176,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updates: Record<string, string> = {};
+    if (newStatus === "Delivered") updates.delivered_at = new Date().toISOString();
     if (String(newPaymentStatus || "").toLowerCase() === "paid") updates.payment_status = "paid";
     if (["COD","Online"].includes(String(newPaymentMethod || ""))) updates.payment_method = String(newPaymentMethod);
 
