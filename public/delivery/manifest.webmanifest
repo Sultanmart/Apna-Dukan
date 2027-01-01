@@ -13,15 +13,7 @@
   "lang": "hi",
   "categories": ["business", "productivity"],
   "icons": [
-    {
-      "src": "/logo.webp",
-      "type": "image/webp",
-      "purpose": "any"
-    },
-    {
-      "src": "/logo.webp",
-      "type": "image/webp",
-      "purpose": "maskable"
-    }
+    { "src": "/logo.webp", "type": "image/webp", "sizes": "512x512", "purpose": "any" },
+    { "src": "/logo.webp", "type": "image/webp", "sizes": "512x512", "purpose": "maskable" }
   ]
 }
