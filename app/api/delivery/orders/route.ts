@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
     const { data: orders, error } = await supabaseAdmin
       .from("orders")
       .select("*")
-      .eq("delivery_partner_id", partner.user_id)
+      .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest) {
       .from("orders")
       .select("id, order_status, payment_status")
       .eq("id", orderId)
-      .eq("delivery_partner_id", partner.user_id)
+      .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
       .maybeSingle();
 
     if (findError || !order) {
@@ -158,7 +158,7 @@ export async function PATCH(req: NextRequest) {
         .from("orders")
         .update(updates)
         .eq("id", orderId)
-        .eq("delivery_partner_id", partner.user_id)
+        .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
         .select("*")
         .single();
       if (updateError) {
@@ -170,7 +170,7 @@ export async function PATCH(req: NextRequest) {
         .from("orders")
         .select("*")
         .eq("id", orderId)
-        .eq("delivery_partner_id", partner.user_id)
+        .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
         .single();
       if (readError) {
         return NextResponse.json({ error: readError.message }, { status: 500 });
