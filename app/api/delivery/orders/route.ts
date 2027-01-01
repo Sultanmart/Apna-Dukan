@@ -20,97 +20,53 @@ type DeliveryPartner = { id: string; user_id: string; name: string; phone: strin
 type PartnerResult = { partner: DeliveryPartner; status: 200 } | { error: string; status: number };
 
 async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
-  const authHeader = req.headers.get("authorization");
-  const token = authHeader?.replace(/^Bearer\s+/i, "");
+  const token = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  if (!token) return { error: "Login required", status: 401 };
 
-  if (!token) {
-    return { error: "Login required", status: 401 };
-  }
-
-  const { data: authData, error: authError } =
-    await supabaseAdmin.auth.getUser(token);
-
-  if (authError || !authData.user) {
-    return { error: "Invalid login session", status: 401 };
-  }
+  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
+  if (authError || !authData.user) return { error: "Invalid login session", status: 401 };
 
   const partnerSelect = "id, user_id, name, phone, active";
+  const userId = authData.user.id;
 
-  // Resolve the delivery account by the authenticated profile first.
-  const { data: partnerByUser, error: userLookupError } = await supabaseAdmin
-    .from("delivery_partners")
-    .select(partnerSelect)
-    .eq("user_id", authData.user.id)
-    .maybeSingle();
+  // First choice: exact authenticated profile link.
+  const { data: byUser, error: userError } = await supabaseAdmin
+    .from("delivery_partners").select(partnerSelect).eq("user_id", userId).maybeSingle();
+  if (userError) return { error: userError.message, status: 500 };
 
-  if (userLookupError) return { error: userLookupError.message, status: 500 };
+  let partner: DeliveryPartner | null = byUser as DeliveryPartner | null;
 
-  // Legacy accounts may have an old/missing user_id. Recover by the exact
-  // delivery login phone, then relink the partner row to this authenticated
-  // profile so future Admin assignments and Delivery lookups use one ID.
-  let partner = partnerByUser;
+  // Legacy recovery: compare normalized phone numbers, because older rows may
+  // contain +91, spaces, or punctuation while the login email stores 10 digits.
   if (!partner) {
     const email = String(authData.user.email || "").toLowerCase();
-    const emailMatch = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/);
-    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
-    const loginPhone = emailMatch?.[1] || metadataPhone;
-    if (loginPhone && /^[6-9]\d{9}$/.test(loginPhone)) {
-      const { data: partnerByPhone, error: phoneLookupError } = await supabaseAdmin
-        .from("delivery_partners")
-        .select(partnerSelect)
-        .eq("phone", loginPhone)
-        .maybeSingle();
-      if (phoneLookupError) return { error: phoneLookupError.message, status: 500 };
-      if (partnerByPhone) {
-        const oldUserId = partnerByPhone.user_id;
-        const { data: relinked, error: relinkError } = await supabaseAdmin
-          .from("delivery_partners")
-          .update({ user_id: authData.user.id })
-          .eq("id", partnerByPhone.id)
-          .select(partnerSelect)
-          .single();
-        if (relinkError) return { error: "Delivery account mila, lekin profile link repair nahi hua: " + relinkError.message, status: 500 };
-        partner = relinked;
-        if (oldUserId && oldUserId !== authData.user.id) {
-          // Preserve any orders previously assigned to this partner's stale ID.
-          const { error: reassignmentError } = await supabaseAdmin
-            .from("orders")
-            .update({ delivery_partner_id: authData.user.id })
-            .eq("delivery_partner_id", oldUserId);
-          if (reassignmentError) return { error: "Delivery profile repair hua, lekin purane orders relink nahi hue: " + reassignmentError.message, status: 500 };
-        }
+    const emailPhone = email.match(/^([6-9]\\d{9})@delivery\\.apnadukan\\.local$/)?.[1] || "";
+    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\\D/g, "");
+    const authPhone = String(authData.user.phone || "").replace(/\\D/g, "");
+    const candidates = new Set([emailPhone, metadataPhone.slice(-10), authPhone.slice(-10)].filter(p => /^[6-9]\\d{9}$/.test(p)));
+
+    if (candidates.size) {
+      const { data: rows, error: rowsError } = await supabaseAdmin
+        .from("delivery_partners").select(partnerSelect);
+      if (rowsError) return { error: rowsError.message, status: 500 };
+      const matches = (rows || []).filter((row: any) => {
+        const normalized = String(row.phone || "").replace(/\\D/g, "").slice(-10);
+        return candidates.has(normalized);
+      });
+      if (matches.length > 1) {
+        return { error: "Is mobile number se multiple Delivery accounts mile. Admin mein duplicate Delivery Boy record check karein.", status: 409 };
       }
+      if (matches.length === 1) partner = matches[0] as DeliveryPartner;
     }
   }
 
   if (!partner) {
-    const email = String(authData.user.email || "").toLowerCase();
-    const emailMatch = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/);
-    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
-    const loginPhone = emailMatch?.[1] || metadataPhone;
-
-    if (loginPhone && /^[6-9]\d{9}$/.test(loginPhone)) {
-      const { data: partnerByPhone, error: phoneLookupError } = await supabaseAdmin
-        .from("delivery_partners")
-        .select(partnerSelect)
-        .eq("phone", loginPhone)
-        .maybeSingle();
-
-      if (phoneLookupError) {
-        return { error: phoneLookupError.message, status: 500 };
-      }
-      partner = partnerByPhone;
-    }
+    return { error: "Delivery account not found. Admin mein 8299398648 wale Delivery Boy ka phone aur login account link check karein.", status: 403 };
   }
+  if (!partner.active) return { error: "Your delivery account is inactive", status: 403 };
 
-  if (!partner) {
-    return { error: "Delivery account not found. Admin se is mobile number ka delivery account verify karwayein.", status: 403 };
-  }
-
-  if (!partner.active) {
-    return { error: "Your delivery account is inactive", status: 403 };
-  }
-
+  // Keep the existing linked profile ID: orders.delivery_partner_id references
+  // profiles.id, and Admin assigns using delivery_partners.user_id.
   return { partner, status: 200 };
 }
 
