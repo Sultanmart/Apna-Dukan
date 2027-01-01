@@ -118,7 +118,33 @@ export async function PATCH(req: NextRequest) {
     const newPaymentStatus = body.payment_status;
     const newPaymentMethod = body.payment_method;
 
-    if (!orderId || (!allowedStatuses.includes(newStatus) &&
+    if (!orderId) {
+      return NextResponse.json({ error: "Order ID required" }, { status: 400 });
+    }
+
+    if (body.action === "accept") {
+      const { data: assignedOrder, error: acceptFindError } = await supabaseAdmin
+        .from("orders")
+        .select("id, delivery_partner_accepted_at")
+        .eq("id", orderId)
+        .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
+        .maybeSingle();
+      if (acceptFindError) return NextResponse.json({ error: acceptFindError.message }, { status: 500 });
+      if (!assignedOrder) return NextResponse.json({ error: "Order not found or not assigned to you" }, { status: 404 });
+      if (assignedOrder.delivery_partner_accepted_at) return NextResponse.json({ message: "Order pehle hi accept ho chuka hai." });
+      const { data: acceptedOrder, error: acceptError } = await supabaseAdmin
+        .from("orders")
+        .update({ delivery_partner_accepted_at: new Date().toISOString() })
+        .eq("id", orderId)
+        .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
+        .is("delivery_partner_accepted_at", null)
+        .select("*")
+        .single();
+      if (acceptError) return NextResponse.json({ error: acceptError.message }, { status: 500 });
+      return NextResponse.json({ message: "Order accepted", order: acceptedOrder });
+    }
+
+    if (!allowedStatuses.includes(newStatus) &&
       !["paid", "pending"].includes(String(newPaymentStatus || "").toLowerCase()))) {
       return NextResponse.json(
         { error: "Invalid order ID, order status or payment status" },
