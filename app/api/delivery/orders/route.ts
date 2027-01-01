@@ -20,7 +20,7 @@ type DeliveryPartner = { id: string; user_id: string; name: string; phone: strin
 type PartnerResult = { partner: DeliveryPartner; status: 200 } | { error: string; status: number };
 
 async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return { error: "Login required", status: 401 };
 
   const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
@@ -40,17 +40,17 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
   // contain +91, spaces, or punctuation while the login email stores 10 digits.
   if (!partner) {
     const email = String(authData.user.email || "").toLowerCase();
-    const emailPhone = email.match(/^([6-9]\\d{9})@delivery\\.apnadukan\\.local$/)?.[1] || "";
-    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\\D/g, "");
-    const authPhone = String(authData.user.phone || "").replace(/\\D/g, "");
-    const candidates = new Set([emailPhone, metadataPhone.slice(-10), authPhone.slice(-10)].filter(p => /^[6-9]\\d{9}$/.test(p)));
+    const emailPhone = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/)?.[1] || "";
+    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
+    const authPhone = String(authData.user.phone || "").replace(/\D/g, "");
+    const candidates = new Set([emailPhone, metadataPhone.slice(-10), authPhone.slice(-10)].filter(p => /^[6-9]\d{9}$/.test(p)));
 
     if (candidates.size) {
       const { data: rows, error: rowsError } = await supabaseAdmin
         .from("delivery_partners").select(partnerSelect);
       if (rowsError) return { error: rowsError.message, status: 500 };
       const matches = (rows || []).filter((row: any) => {
-        const normalized = String(row.phone || "").replace(/\\D/g, "").slice(-10);
+        const normalized = String(row.phone || "").replace(/\D/g, "").slice(-10);
         return candidates.has(normalized);
       });
       if (matches.length > 1) {
