@@ -37,7 +37,7 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
   // contain +91, spaces, or punctuation while the login email stores 10 digits.
   if (!partner) {
     const email = String(authData.user.email || "").toLowerCase();
-    const emailPhone = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/)?.[1] || "";
+    const emailLocal = email.split("@")[0] || "";\n    const emailPhone = emailLocal.replace(/\\D/g, "").slice(-10);
     const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
     const authPhone = String(authData.user.phone || "").replace(/\D/g, "");
     const candidates = new Set([emailPhone, metadataPhone.slice(-10), authPhone.slice(-10)].filter(p => /^[6-9]\d{9}$/.test(p)));
