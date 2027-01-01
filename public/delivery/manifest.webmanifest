@@ -1,0 +1,27 @@
+{
+  "id": "/delivery",
+  "name": "Apna Dukan Delivery",
+  "short_name": "Apna Delivery",
+  "description": "Apna Dukan Delivery Partner App",
+  "start_url": "/delivery-login",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f3f4f6",
+  "theme_color": "#159447",
+  "orientation": "portrait",
+  "lang": "hi",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/logo.webp",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.webp",
+      "type": "image/webp",
+      "purpose": "maskable"
+    }
+  ]
+}
