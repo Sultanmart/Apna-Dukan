@@ -54,11 +54,11 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
   let partner = partnerByUser;
   if (!partner) {
     const email = String(authData.user.email || "").toLowerCase();
-    const emailMatch = email.match(/^([6-9]\\d{9})@delivery\\.apnadukan\\.local$/);
-    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\\D/g, "");
+    const emailMatch = email.match(/^([6-9]\d{9})@delivery\.apnadukan\.local$/);
+    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
     const loginPhone = emailMatch?.[1] || metadataPhone;
 
-    if (loginPhone && /^[6-9]\\d{9}$/.test(loginPhone)) {
+    if (loginPhone && /^[6-9]\d{9}$/.test(loginPhone)) {
       const { data: partnerByPhone, error: phoneLookupError } = await supabaseAdmin
         .from("delivery_partners")
         .select(partnerSelect)
