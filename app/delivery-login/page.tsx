@@ -2,6 +2,7 @@
 "use client";
 
 import BackButton from "@/app/components/BackButton";
+import DeliveryInstallApp from "@/app/components/DeliveryInstallApp";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -119,6 +120,8 @@ export default function DeliveryLoginPage() {
         >
           {loading ? "Login हो रहा है..." : "Login करें"}
         </button>
+
+        <DeliveryInstallApp />
 
         <p className="mt-5 text-center text-xs text-gray-500">
           Login details Admin से प्राप्त करें।
