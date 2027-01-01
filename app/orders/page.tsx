@@ -27,19 +27,26 @@ export default function OrdersPage() {
 
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let token = "";
+    const refreshOrders = async () => {
+      if (!token) return;
+      const response = await fetch("/api/my-orders", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Orders load nahi ho paaye.");
+      if (alive) setOrders(result.orders || []);
+    };
     (async () => {
       try {
         const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
+        token = data.session?.access_token || "";
         if (!token) { window.location.href = "/login"; return; }
-        const r = await fetch("/api/my-orders", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || "Orders load nahi ho paaye.");
-        if (alive) setOrders(d.orders || []);
+        await refreshOrders();
+        timer = setInterval(() => { void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); }); }, 10000);
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : "Kuchh galat hua."); }
       finally { if (alive) setLoading(false); }
     })();
-    return () => { alive = false; };
+    return () => { alive = false; if (timer) clearInterval(timer); };
   }, []);
 
   async function cancelOrder(o: Order) {
