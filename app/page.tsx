@@ -214,24 +214,34 @@ export default function Home() {
     );
   }
 
+  function quantityStep(unit?: string) {
+    const normalized = String(unit || "piece").toLowerCase();
+    if (normalized === "kg" || normalized === "litre") return 0.25;
+    if (normalized === "gram" || normalized === "ml") return 50;
+    return 1;
+  }
+
   function addToCart(product: Product) {
     const available = Number(product.stock || 0);
     const current = cart[product.id] || 0;
+    const step = quantityStep(product.unit);
 
-    if (current >= available) {
+    if (current + step > available + 0.000001) {
       alert("माफ कीजिए, इतना Stock उपलब्ध नहीं है।");
       return;
     }
 
     saveCart({
       ...cart,
-      [product.id]: current + 1,
+      [product.id]: Number((current + step).toFixed(3)),
     });
   }
 
   function removeFromCart(id: string) {
+    const product = products.find(p => p.id === id);
+    const step = quantityStep(product?.unit);
     const updated = { ...cart };
-    const quantity = (updated[id] || 0) - 1;
+    const quantity = Number(((updated[id] || 0) - step).toFixed(3));
 
     if (quantity <= 0) {
       delete updated[id];
@@ -350,7 +360,7 @@ export default function Home() {
                 −
               </button>
 
-              <span className="font-bold">{quantity}</span>
+              <span className="font-bold">{quantity} {product.unit || "piece"}</span>
 
               <button onClick={() => addToCart(product)}>
                 +
