@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       const qty = Number(item.quantity);
       const stock = Number(product?.stock);
       if (!product || !["true", "yes", "1"].includes(String(product.active).toLowerCase()) ||
-          !Number.isSafeInteger(qty) || qty < 1 || qty > 99 ||
+          !Number.isFinite(qty) || qty <= 0 || qty > 99 || Math.round(qty * 1000) !== qty * 1000 ||
           !Number.isFinite(stock) || stock < qty)
         return NextResponse.json({ error: "किसी सामान का Stock उपलब्ध नहीं है। Cart refresh करें।" }, { status: 409 });
       const price = Number(product.price);
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       const line = Math.round(price * qty * 100) / 100;
       subtotal = Math.round((subtotal + line) * 100) / 100;
       safeItems.push({ product_id: String(product.id || requestedId), name: String(product.name || "Product"), category: String(product.category || ""),
-        image: String(product.image || ""), price, mrp, quantity: qty, subtotal: line });
+        image: String(product.image || ""), price, mrp, quantity: qty, unit: String(product.unit || "piece"), subtotal: line });
     }
     const { data: promotionRows, error: promotionError } = await db
       .from("catalog_items").select("data,active").eq("type", "banner").limit(100);
