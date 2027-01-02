@@ -137,8 +137,9 @@ export async function POST(req: NextRequest) {
       const product = products.get(requestedId);
       const qty = Number(item.quantity);
       const stock = Number(product?.stock);
+      const maxQuantity = ["gram", "ml"].includes(String(product?.unit || "").toLowerCase()) ? 99999 : 99;
       if (!product || !["true", "yes", "1"].includes(String(product.active).toLowerCase()) ||
-          !Number.isFinite(qty) || qty <= 0 || qty > 99 || Math.round(qty * 1000) !== qty * 1000 ||
+          !Number.isFinite(qty) || qty <= 0 || qty > maxQuantity || Math.round(qty * 1000) !== qty * 1000 ||
           !Number.isFinite(stock) || stock < qty)
         return NextResponse.json({ error: "किसी सामान का Stock उपलब्ध नहीं है। Cart refresh करें।" }, { status: 409 });
       const price = Number(product.price);
