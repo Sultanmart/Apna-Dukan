@@ -18,6 +18,7 @@ type Product = {
   image: string;
   description: string;
   stock: string;
+  unit?: string;
   active: string;
   trending: string;
   sort: string;
@@ -72,11 +73,18 @@ export default function CartPage() {
     );
   }
 
-  function changeQuantity(id: string, amount: number) {
+  function quantityStep(unit?: string) {
+    const normalized = String(unit || "piece").toLowerCase();
+    if (normalized === "kg" || normalized === "litre") return 0.25;
+    if (normalized === "gram" || normalized === "ml") return 50;
+    return 1;
+  }
+
+  function changeQuantity(id: string, direction: number) {
     const product = products.find((p) => p.id === id);
     if (!product) return;
 
-    const quantity = (cart[id] || 0) + amount;
+    const quantity = Number(((cart[id] || 0) + direction * quantityStep(product.unit)).toFixed(3));
     const stock = Number(product.stock || 0);
 
     if (quantity > stock) {
@@ -267,7 +275,7 @@ export default function CartPage() {
                         </div>
 
                         <p className="mt-1 text-xs text-gray-500">
-                          Subtotal: {money(price * quantity)}
+                          Quantity: {quantity} {product.unit || "piece"} · Subtotal: {money(price * quantity)}
                         </p>
                       </div>
                     </div>
@@ -284,7 +292,7 @@ export default function CartPage() {
                       </button>
 
                       <span className="font-bold">
-                        {quantity}
+                        {quantity} {product.unit || "piece"}
                       </span>
 
                       <button
