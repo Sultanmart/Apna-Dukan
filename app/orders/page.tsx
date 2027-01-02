@@ -39,7 +39,12 @@ export default function OrdersPage() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Orders load nahi ho paaye.");
         if (alive) {
-          setOrders(current => Array.isArray(result.orders) && result.orders.length === 0 && current.length > 0 ? current : (result.orders || []));
+          const incoming = Array.isArray(result.orders) ? result.orders as Order[] : [];
+          setOrders(current => {
+            const incomingIds = new Set(incoming.map(order => String(order.id)));
+            const retained = current.filter(order => !incomingIds.has(String(order.id)));
+            return [...incoming, ...retained].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+          });
           setError("");
         }
       } finally { refreshing = false; }
@@ -58,6 +63,7 @@ export default function OrdersPage() {
         }, 3000);
         const onFocus = () => { void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); }); };
         window.addEventListener("focus", onFocus);
+        document.addEventListener("visibilitychange", onFocus);
         (window as any).__apnaCustomerOrdersFocus = onFocus;
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : "Kuchh galat hua."); }
       finally { if (alive) setLoading(false); }
@@ -67,6 +73,7 @@ export default function OrdersPage() {
       if (timer) clearInterval(timer);
       const onFocus = (window as any).__apnaCustomerOrdersFocus;
       if (onFocus) window.removeEventListener("focus", onFocus);
+      if (onFocus) document.removeEventListener("visibilitychange", onFocus);
       delete (window as any).__apnaCustomerOrdersFocus;
       if (channel) void supabase.removeChannel(channel);
     };
