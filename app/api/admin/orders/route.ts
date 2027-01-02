@@ -35,6 +35,11 @@ export async function PATCH(req: NextRequest) {
     const allowedStatuses = ["pending", "Accepted", "Delivered", "Cancelled"];
     if (typeof body.order_status === "string") {
       if (!allowedStatuses.includes(body.order_status)) return NextResponse.json({ error: "Invalid order status" }, { status: 400 });
+      // Delivered must be confirmed by the assigned delivery partner after they accept the order.
+      // Admin can accept or cancel, but cannot bypass the delivery/payment confirmation flow.
+      if (body.order_status === "Delivered") {
+        return NextResponse.json({ error: "Order ko Delivered sirf assigned Delivery Boy hi COD/Online payment confirm karke mark kar sakta hai." }, { status: 403 });
+      }
       // Inventory deduction/restoration and order status update run atomically in PostgreSQL.
       const { data: inventoryResult, error: inventoryError } = await db.rpc("set_order_status_with_inventory", {
         p_order_id: id,
