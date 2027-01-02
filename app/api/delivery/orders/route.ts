@@ -125,13 +125,23 @@ export async function PATCH(req: NextRequest) {
     if (body.action === "accept") {
       const { data: assignedOrder, error: acceptFindError } = await supabaseAdmin
         .from("orders")
-        .select("id, delivery_partner_accepted_at")
+        .select("id, order_status, delivery_partner_accepted_at")
         .eq("id", orderId)
         .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
         .maybeSingle();
       if (acceptFindError) return NextResponse.json({ error: acceptFindError.message }, { status: 500 });
       if (!assignedOrder) return NextResponse.json({ error: "Order not found or not assigned to you" }, { status: 404 });
       if (assignedOrder.delivery_partner_accepted_at) return NextResponse.json({ message: "Order pehle hi accept ho chuka hai." });
+      if (!["pending", "accepted"].includes(String(assignedOrder.order_status || "").toLowerCase())) {
+        return NextResponse.json({ error: "Yeh order ab accept nahi ho sakta." }, { status: 409 });
+      }
+      if (String(assignedOrder.order_status || "").toLowerCase() === "pending") {
+        const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc("set_order_status_with_inventory", {
+          p_order_id: String(orderId), p_new_status: "Accepted"
+        });
+        if (inventoryError) return NextResponse.json({ error: "Order accept nahi hua: " + inventoryError.message }, { status: 500 });
+        if (inventoryResult?.error) return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
+      }
       const { data: acceptedOrder, error: acceptError } = await supabaseAdmin
         .from("orders")
         .update({ delivery_partner_accepted_at: new Date().toISOString() })
