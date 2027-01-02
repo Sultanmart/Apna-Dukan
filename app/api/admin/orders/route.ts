@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const adminEmail = "ashuraza456@gmail.com";
+const adminEmail = (process.env.ADMIN_EMAIL || "ashuraza456@gmail.com").toLowerCase();
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
 async function isAdmin(req: NextRequest) {
