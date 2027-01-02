@@ -33,28 +33,36 @@ async function getDeliveryPartner(req: NextRequest): Promise<PartnerResult> {
 
   let partner: DeliveryPartner | null = byUser as DeliveryPartner | null;
 
-  // Legacy recovery: compare normalized phone numbers, because older rows may
-  // contain +91, spaces, or punctuation while the login email stores 10 digits.
+  // Recover older Delivery Boy records by phone. Login always uses
+  // <10-digit-phone>@delivery.apnadukan.local, but older accounts may have
+  // phone values stored with +91, spaces, or other punctuation.
   if (!partner) {
+    const normalizePhone = (value: unknown) => {
+      const digits = String(value || "").replace(/\D/g, "");
+      return digits.length >= 10 ? digits.slice(-10) : "";
+    };
     const email = String(authData.user.email || "").toLowerCase();
     const emailLocal = email.split("@")[0] || "";
-    const emailPhone = emailLocal.replace(/\D/g, "").slice(-10);
-    const metadataPhone = String(authData.user.user_metadata?.phone || "").replace(/\D/g, "");
-    const authPhone = String(authData.user.phone || "").replace(/\D/g, "");
-    const candidates = new Set([emailPhone, metadataPhone.slice(-10), authPhone.slice(-10)].filter(p => /^[6-9]\d{9}$/.test(p)));
+    const candidates = new Set([
+      normalizePhone(emailLocal),
+      normalizePhone(authData.user.user_metadata?.phone),
+      normalizePhone(authData.user.user_metadata?.mobile),
+      normalizePhone(authData.user.user_metadata?.mobile_number),
+      normalizePhone(authData.user.phone),
+    ].filter(p => /^[6-9]\d{9}$/.test(p)));
 
     if (candidates.size) {
       const { data: rows, error: rowsError } = await supabaseAdmin
         .from("delivery_partners").select(partnerSelect);
-      if (rowsError) return { error: rowsError.message, status: 500 };
-      const matches = (rows || []).filter((row: any) => {
-        const normalized = String(row.phone || "").replace(/\D/g, "").slice(-10);
-        return candidates.has(normalized);
-      });
-      if (matches.length > 1) {
+      if (rowsError) return { error: "Delivery account lookup failed: " + rowsError.message, status: 500 };
+      const matches = (rows || []).filter((row: any) => candidates.has(normalizePhone(row.phone)));
+      // Prefer an exact auth-user link if duplicate legacy phone rows exist.
+      const exact = matches.find((row: any) => String(row.user_id) === userId);
+      if (exact) partner = exact as DeliveryPartner;
+      else if (matches.length === 1) partner = matches[0] as DeliveryPartner;
+      else if (matches.length > 1) {
         return { error: "Is mobile number se multiple Delivery accounts mile. Admin mein duplicate Delivery Boy record check karein.", status: 409 };
       }
-      if (matches.length === 1) partner = matches[0] as DeliveryPartner;
     }
   }
 
