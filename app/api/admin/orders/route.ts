@@ -40,6 +40,14 @@ export async function PATCH(req: NextRequest) {
       if (body.order_status === "Delivered") {
         return NextResponse.json({ error: "Order ko Delivered sirf assigned Delivery Boy hi COD/Online payment confirm karke mark kar sakta hai." }, { status: 403 });
       }
+      if (body.order_status === "Cancelled") {
+        const { data: currentOrder, error: currentOrderError } = await db
+          .from("orders").select("order_status").eq("id", id).maybeSingle();
+        if (currentOrderError) throw currentOrderError;
+        if (String(currentOrder?.order_status || "").toLowerCase() === "delivered") {
+          return NextResponse.json({ error: "Delivered order ko cancel nahi kar sakte. Stock dobara add nahi kiya gaya." }, { status: 409 });
+        }
+      }
       // Inventory deduction/restoration and order status update run atomically in PostgreSQL.
       const { data: inventoryResult, error: inventoryError } = await db.rpc("set_order_status_with_inventory", {
         p_order_id: id,
