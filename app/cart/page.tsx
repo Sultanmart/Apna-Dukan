@@ -80,6 +80,8 @@ export default function CartPage() {
     return 1;
   }
 
+  function setManualQuantity(id: string, raw: string) { const product=products.find(p=>p.id===id); if(!product)return; if(raw.trim()===""){const updated={...cart};delete updated[id];updateCart(updated);return;} const quantity=Number(raw); if(!Number.isFinite(quantity)||quantity<0||quantity>Number(product.stock||0))return; const updated={...cart}; if(quantity===0)delete updated[id];else updated[id]=Number(quantity.toFixed(3)); updateCart(updated); }
+
   function changeQuantity(id: string, direction: number) {
     const product = products.find((p) => p.id === id);
     if (!product) return;
@@ -291,9 +293,7 @@ export default function CartPage() {
                         −
                       </button>
 
-                      <span className="font-bold">
-                        {quantity} {product.unit || "piece"}
-                      </span>
+                      <input aria-label={"Manual quantity for "+product.name} type="number" min="0" max={stock} step="0.001" value={quantity} onChange={e=>setManualQuantity(product.id,e.target.value)} className="w-20 rounded bg-white px-1 py-1 text-center text-sm font-bold text-green-800"/><span className="text-xs font-bold">{product.unit||"piece"}</span>
 
                       <button
                         onClick={() =>
