@@ -122,6 +122,27 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Order ID required" }, { status: 400 });
     }
 
+    if (body.action === "cancel") {
+      const { data: assignedOrder, error: cancelFindError } = await supabaseAdmin
+        .from("orders")
+        .select("id, order_status")
+        .eq("id", orderId)
+        .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
+        .maybeSingle();
+      if (cancelFindError) return NextResponse.json({ error: cancelFindError.message }, { status: 500 });
+      if (!assignedOrder) return NextResponse.json({ error: "Order not found or not assigned to you" }, { status: 404 });
+      const currentStatus = String(assignedOrder.order_status || "").toLowerCase();
+      if (!["pending", "accepted"].includes(currentStatus)) return NextResponse.json({ error: "Sirf Pending ya Accepted order cancel ho sakta hai. Delivered/Cancelled order nahi." }, { status: 409 });
+      const { data: cancelResult, error: cancelError } = await supabaseAdmin.rpc("set_order_status_with_inventory", {
+        p_order_id: String(orderId), p_new_status: "Cancelled"
+      });
+      if (cancelError) return NextResponse.json({ error: "Order cancel nahi hua: " + cancelError.message }, { status: 500 });
+      if (cancelResult?.error) return NextResponse.json({ error: cancelResult.error }, { status: 409 });
+      const { data: cancelledOrder, error: cancelledReadError } = await supabaseAdmin.from("orders").select("*").eq("id", orderId).single();
+      if (cancelledReadError) return NextResponse.json({ error: cancelledReadError.message }, { status: 500 });
+      return NextResponse.json({ message: "Order cancelled", order: cancelledOrder });
+    }
+
     if (body.action === "accept") {
       const { data: assignedOrder, error: acceptFindError } = await supabaseAdmin
         .from("orders")
