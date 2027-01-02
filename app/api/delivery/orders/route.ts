@@ -155,7 +155,7 @@ export async function PATCH(req: NextRequest) {
     // Confirm that this order is assigned to the logged-in delivery partner.
     const { data: order, error: findError } = await supabaseAdmin
       .from("orders")
-      .select("id, order_status, payment_status")
+      .select("id, order_status, payment_status, delivery_partner_accepted_at")
       .eq("id", orderId)
       .in("delivery_partner_id", [...new Set([partner.user_id, partner.id].filter(Boolean))])
       .maybeSingle();
@@ -168,7 +168,9 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (newStatus === "Delivered") {
+      if (String(order.order_status || "").toLowerCase() === "delivered") return NextResponse.json({ error: "Yeh order pehle hi Delivered mark ho chuka hai." }, { status: 409 });
       if (String(order.order_status || "").toLowerCase() !== "accepted") return NextResponse.json({ error: "Order ko pehle Admin accept kare." }, { status: 409 });
+      if (!order.delivery_partner_accepted_at) return NextResponse.json({ error: "Pehle Accept Delivery button dabayein." }, { status: 409 });
       if (String(newPaymentStatus || "").toLowerCase() !== "paid" || !["COD","Online"].includes(String(newPaymentMethod || ""))) return NextResponse.json({ error: "COD ya Online payment confirm karein." }, { status: 400 });
       const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc("set_order_status_with_inventory", { p_order_id: String(orderId), p_new_status: "Delivered" });
       if (inventoryError) return NextResponse.json({ error: inventoryError.message }, { status: 500 });
