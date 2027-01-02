@@ -53,7 +53,7 @@ export async function PATCH(req: NextRequest) {
         p_order_id: id,
         p_new_status: body.order_status,
       });
-      if (inventoryError) throw inventoryError;
+      if (inventoryError) { const message=String(inventoryError.message||""); if (String((inventoryError as any).code||"")==="42883" || message.includes("set_order_status_with_inventory")) return NextResponse.json({ error: "Stock workflow SQL migration Supabase mein run nahi hui. Pehle 202612300001_inventory_stock_workflow.sql run karein." }, { status: 503 }); throw inventoryError; }
       if (inventoryResult?.error) {
         return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
       }
