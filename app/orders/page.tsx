@@ -28,13 +28,21 @@ export default function OrdersPage() {
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
     let token = "";
+    let refreshing = false;
     const refreshOrders = async () => {
-      if (!token) return;
-      const response = await fetch("/api/my-orders", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Orders load nahi ho paaye.");
-      if (alive) setOrders(result.orders || []);
+      if (!token || refreshing) return;
+      refreshing = true;
+      try {
+        const response = await fetch("/api/my-orders", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Orders load nahi ho paaye.");
+        if (alive) {
+          setOrders(current => Array.isArray(result.orders) && result.orders.length === 0 && current.length > 0 ? current : (result.orders || []));
+          setError("");
+        }
+      } finally { refreshing = false; }
     };
     (async () => {
       try {
@@ -42,11 +50,26 @@ export default function OrdersPage() {
         token = data.session?.access_token || "";
         if (!token) { window.location.href = "/login"; return; }
         await refreshOrders();
-        timer = setInterval(() => { void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); }); }, 10000);
+        channel = supabase.channel("customer-orders-live").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+          void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); });
+        }).subscribe();
+        timer = setInterval(() => {
+          void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); });
+        }, 3000);
+        const onFocus = () => { void refreshOrders().catch(e => { if (alive) setError(e instanceof Error ? e.message : "Order refresh nahi hua."); }); };
+        window.addEventListener("focus", onFocus);
+        (window as any).__apnaCustomerOrdersFocus = onFocus;
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : "Kuchh galat hua."); }
       finally { if (alive) setLoading(false); }
     })();
-    return () => { alive = false; if (timer) clearInterval(timer); };
+    return () => {
+      alive = false;
+      if (timer) clearInterval(timer);
+      const onFocus = (window as any).__apnaCustomerOrdersFocus;
+      if (onFocus) window.removeEventListener("focus", onFocus);
+      delete (window as any).__apnaCustomerOrdersFocus;
+      if (channel) void supabase.removeChannel(channel);
+    };
   }, []);
 
   async function cancelOrder(o: Order) {
