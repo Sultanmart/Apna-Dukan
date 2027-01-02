@@ -111,7 +111,7 @@ export default function CheckoutPage() {
     return 1;
   }
 
-  function setManualQuantity(id: string, raw: string) { const product=products.find(p=>String(p.id)===String(id)); if(!product)return; if(raw.trim()===""){const next={...cart};delete next[id];setCart(next);localStorage.setItem("apna-dukan-cart",JSON.stringify(next));return;} const quantity=Number(raw); if(!Number.isFinite(quantity)||quantity<0||quantity>Number(product.stock))return; const next={...cart}; if(quantity===0)delete next[id];else next[id]=Number(quantity.toFixed(3));setCart(next);localStorage.setItem("apna-dukan-cart",JSON.stringify(next)); }
+  function setManualQuantity(id: string, raw: string) { const product=products.find(p=>String(p.id)===String(id)); if(!product)return; if(raw.trim()===""){const next={...cart};delete next[id];setCart(next);localStorage.setItem("apna-dukan-cart",JSON.stringify(next));return;} const quantity=Number(raw); const maxQuantity=["gram","ml"].includes(String(product.unit||"").toLowerCase())?99999:99; if(!Number.isFinite(quantity)||quantity<0||quantity>Math.min(maxQuantity,Number(product.stock)))return; const next={...cart}; if(quantity===0)delete next[id];else next[id]=Number(quantity.toFixed(3));setCart(next);localStorage.setItem("apna-dukan-cart",JSON.stringify(next)); }
 
   function changeQuantity(id: string, direction: number) {
     const product = products.find(p => String(p.id) === String(id));
