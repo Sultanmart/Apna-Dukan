@@ -80,7 +80,7 @@ export default function CartPage() {
     return 1;
   }
 
-  function setManualQuantity(id: string, raw: string) { const product=products.find(p=>p.id===id); if(!product)return; if(raw.trim()===""){const updated={...cart};delete updated[id];updateCart(updated);return;} const quantity=Number(raw); if(!Number.isFinite(quantity)||quantity<0||quantity>Number(product.stock||0))return; const updated={...cart}; if(quantity===0)delete updated[id];else updated[id]=Number(quantity.toFixed(3)); updateCart(updated); }
+  function setManualQuantity(id: string, raw: string) { const product=products.find(p=>p.id===id); if(!product)return; if(raw.trim()===""){const updated={...cart};delete updated[id];updateCart(updated);return;} const quantity=Number(raw); const maxQuantity=["gram","ml"].includes(String(product.unit||"").toLowerCase())?99999:99; if(!Number.isFinite(quantity)||quantity<0||quantity>Math.min(maxQuantity,Number(product.stock||0)))return; const updated={...cart}; if(quantity===0)delete updated[id];else updated[id]=Number(quantity.toFixed(3)); updateCart(updated); }
 
   function changeQuantity(id: string, direction: number) {
     const product = products.find((p) => p.id === id);
