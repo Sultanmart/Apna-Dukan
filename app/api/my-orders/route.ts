@@ -58,8 +58,10 @@ export async function PATCH(req: NextRequest) {
     const { data: updated, error } = await db.from("orders")
       .update({ order_status: "Cancelled" })
       .eq("id", orderId).eq("user_id", data.user.id)
-      .select("id,order_status,status").single();
+      .in("order_status", ["pending", "placed"])
+      .select("id,order_status,status").maybeSingle();
     if (error) throw error;
+    if (!updated) return NextResponse.json({ error: "Order ki status badal chuki hai. Ab cancel nahi ho sakta; Admin se sampark karein." }, { status: 409 });
     return NextResponse.json({ order: updated });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Cancel order failed" }, { status: 500 });
