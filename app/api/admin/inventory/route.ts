@@ -9,7 +9,7 @@ const adminEmail = (process.env.ADMIN_EMAIL || "ashuraza456@gmail.com").toLowerC
 const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 
 async function authorized(req: NextRequest) {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return false;
   const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await auth.auth.getUser(token);
