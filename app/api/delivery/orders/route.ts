@@ -139,7 +139,7 @@ export async function PATCH(req: NextRequest) {
         const { data: inventoryResult, error: inventoryError } = await supabaseAdmin.rpc("set_order_status_with_inventory", {
           p_order_id: String(orderId), p_new_status: "Accepted"
         });
-        if (inventoryError) return NextResponse.json({ error: "Order accept nahi hua: " + inventoryError.message }, { status: 500 });
+        if (inventoryError) { const message=String(inventoryError.message||""); if (String((inventoryError as any).code||"")==="42883" || message.includes("set_order_status_with_inventory")) return NextResponse.json({ error: "Stock workflow SQL migration Supabase mein run nahi hui. Admin se 202612300001_inventory_stock_workflow.sql run karwayein." }, { status: 503 }); return NextResponse.json({ error: "Order accept nahi hua: " + message }, { status: 500 }); }
         if (inventoryResult?.error) return NextResponse.json({ error: inventoryResult.error }, { status: 409 });
       }
       const { data: acceptedOrder, error: acceptError } = await supabaseAdmin
